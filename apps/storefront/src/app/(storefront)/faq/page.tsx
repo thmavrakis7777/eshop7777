@@ -6,6 +6,8 @@ import { getSeoOverride } from "@/lib/data/seo";
 import { deriveMetaDescription } from "@/lib/seo-text";
 import { richBodyToPlainText } from "@/components/content/RichBody";
 import { siteUrl } from "@/lib/site-config";
+import { safeJsonLd } from "@/lib/json-ld";
+import { faqFromBody } from "@/lib/faq-from-body";
 
 const SLUG = "faq";
 const PATH = "/faq";
@@ -39,5 +41,26 @@ export default async function FaqPage() {
   const page = await getContentPage(SLUG);
   if (!page) notFound();
 
-  return <ContentPageView page={page} path={PATH} />;
+  // FAQPage data built from the page's own ### questions, so it always
+  // matches what the owner wrote (SEO-038). Not a rich result for shops any
+  // more, but AI assistants and Google read the pairs.
+  const faq = faqFromBody(page.body, richBodyToPlainText);
+  const faqJsonLd = faq.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: faq.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: { "@type": "Answer", text: item.answer },
+        })),
+      }
+    : null;
+
+  return (
+    <>
+      {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />}
+      <ContentPageView page={page} path={PATH} />
+    </>
+  );
 }
