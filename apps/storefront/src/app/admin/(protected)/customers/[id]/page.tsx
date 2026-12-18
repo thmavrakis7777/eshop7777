@@ -89,8 +89,21 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
 
           <section>
             <SectionTitle>Διευθύνσεις</SectionTitle>
+            {customer.orderAddress && (
+              <Card className="mb-3">
+                <div className="mb-1 text-sm font-medium text-ink">Από την τελευταία παραγγελία</div>
+                <address className="text-sm not-italic text-ink-muted">
+                  {customer.orderAddress.name && <div>{customer.orderAddress.name}</div>}
+                  <div>{customer.orderAddress.address1}</div>
+                  {customer.orderAddress.address2 && <div>{customer.orderAddress.address2}</div>}
+                  <div>
+                    {customer.orderAddress.postalCode} {customer.orderAddress.city}
+                  </div>
+                </address>
+              </Card>
+            )}
             {customer.addresses.length === 0 ? (
-              <Card>
+              customer.orderAddress ? null : <Card>
                 <p className="text-sm text-ink-muted">Καμία αποθηκευμένη διεύθυνση.</p>
               </Card>
             ) : (
@@ -123,12 +136,21 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
             <dl className="flex flex-col gap-2 text-sm">
               <div>
                 <dt className="text-ink-muted">Email</dt>
-                <dd className="text-ink">{customer.email}</dd>
+                {/* Tappable on a phone: opens mail / the dialler. */}
+                <dd className="break-all">
+                  <a href={`mailto:${customer.email}`} className="text-ink underline decoration-border underline-offset-4">
+                    {customer.email}
+                  </a>
+                </dd>
               </div>
               {customer.phone && (
                 <div>
                   <dt className="text-ink-muted">Τηλέφωνο</dt>
-                  <dd className="text-ink">{customer.phone}</dd>
+                  <dd>
+                    <a href={`tel:${customer.phone}`} className="text-ink underline decoration-border underline-offset-4">
+                      {customer.phone}
+                    </a>
+                  </dd>
                 </div>
               )}
               <div>

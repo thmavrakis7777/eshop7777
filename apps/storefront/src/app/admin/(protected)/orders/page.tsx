@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { listOrders, type OrderStatus, type PaymentStatus } from "@/lib/admin/orders";
 import {
-  EmptyState, LinkedRow, PageHeader, StatusBadge, Table, Td, Th, formatDateTime, money,
+  EmptyState, LinkedRow, MobileList, MobileRow, PageHeader, StatusBadge, Table, Td, Th, formatDateTime, money,
 } from "@/components/admin/ui/primitives";
 
 export const metadata = { title: "Παραγγελίες" };
@@ -50,7 +50,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           type="search" name="q" defaultValue={q}
           placeholder="Αριθμός παραγγελίας, email ή όνομα…"
           aria-label="Αναζήτηση παραγγελιών"
-          className="min-w-[16rem] flex-1 rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
+          className="min-w-0 flex-1 basis-full sm:min-w-[16rem] sm:basis-auto rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
         />
         <select name="status" defaultValue={status} aria-label="Κατάσταση"
           className="rounded-md border border-border bg-bg px-2.5 py-2 text-sm">
@@ -88,7 +88,23 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         />
       ) : (
         <>
-          <Table>
+          <MobileList>
+            {orders.map((o) => (
+              <MobileRow key={o.id} href={`/admin/orders/${o.id}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-medium tabular-nums text-ink">#{o.orderNumber}</span>
+                  <span className="font-medium tabular-nums text-ink">{money(o.totalCents)}</span>
+                </div>
+                <div className="mt-0.5 truncate text-sm text-ink">{o.customerName || o.email || "—"}</div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                  <StatusBadge value={o.status} kind="order" />
+                  <StatusBadge value={o.paymentStatus} kind="payment" />
+                  <span>{formatDateTime(o.createdAt)}</span>
+                </div>
+              </MobileRow>
+            ))}
+          </MobileList>
+          <Table hideOnPhone>
             <thead>
               <tr>
                 <Th>Αριθμός</Th><Th>Πελάτης</Th><Th>Ημερομηνία</Th>

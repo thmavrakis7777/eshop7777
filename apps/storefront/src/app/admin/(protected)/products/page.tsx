@@ -93,7 +93,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           defaultValue={q}
           placeholder="Αναζήτηση τίτλου, slug ή SKU…"
           aria-label="Αναζήτηση προϊόντων"
-          className="min-w-[16rem] flex-1 rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
+          className="min-w-0 flex-1 basis-full sm:min-w-[16rem] sm:basis-auto rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
         />
         <Select name="status" value={status} label="Κατάσταση">
           <option value="all">Όλες οι καταστάσεις</option>

@@ -12,7 +12,8 @@ import {
   setShippingMethod,
   setTaxDocument,
 } from "@/lib/db/cart";
-import { CheckoutError, completeOrder } from "@/lib/db/checkout";
+import { CheckoutError, completeOrder, setOrderSource } from "@/lib/db/checkout";
+import { normalizeTrafficSource } from "@/lib/traffic-source";
 import { CART_ID_COOKIE, getCart } from "@/lib/data/cart";
 import { getCustomerId } from "@/lib/data/customer";
 import { getShippingOptionsForCart } from "@/lib/data/checkout";
@@ -206,7 +207,7 @@ export type CheckoutCompleteResult =
  */
 export async function completeCheckoutAction(
   paymentMethodCode: string,
-  options: { saveAddress?: boolean; note?: string } = {}
+  options: { saveAddress?: boolean; note?: string; source?: string } = {}
 ): Promise<CheckoutCompleteResult> {
   const cartId = await requireCartId();
   if (!cartId) return { ok: false, error: EXPIRED };
@@ -223,6 +224,17 @@ export async function completeCheckoutAction(
   }
 
   (await cookies()).delete(CART_ID_COOKIE);
+
+  // Where the visit came from (lib/traffic-source.ts). Informational only:
+  // a failure here must never turn a placed order into an error.
+  const source = normalizeTrafficSource(options.source);
+  if (source) {
+    try {
+      await setOrderSource(order.id, source);
+    } catch (err) {
+      console.error("[checkout] ORDER_SOURCE_FAILED", { orderId: order.id, error: String(err) });
+    }
+  }
   // CheckoutForm empties the browser's cart itself (receiveCart(null)).
   // Revalidating the whole layout here, as before, would now discard every
   // cached page of the shop on each order (PAGE_CACHING_SPEC.md). Only what

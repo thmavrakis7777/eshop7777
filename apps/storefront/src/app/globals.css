@@ -221,3 +221,37 @@
     border: 0;
   }
 }
+
+/* Admin on a phone (everything under .admin-ui, set by app/admin/layout.tsx).
+   Unlayered on purpose so it beats the text-sm / h-4 utilities without
+   touching ~120 fields one by one, and only below md so the desktop admin
+   stays exactly as it is. The storefront is never under .admin-ui: its
+   checkout keeps its 14px fields (owner's call, 2026-10-02). */
+@media (max-width: 767px) {
+  /* 16px is the size below which iOS Safari zooms the page on focus. */
+  .admin-ui
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+      textarea,
+      select
+    ) {
+    font-size: 16px;
+  }
+
+  /* Finger-sized targets: 20px boxes, 40px-tall buttons and dropdowns. */
+  .admin-ui :is(input[type="checkbox"], input[type="radio"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .admin-ui main :is(button, select) {
+    min-height: 2.5rem;
+  }
+
+  /* A dialog taller than the screen (or than what the keyboard leaves of
+     it) scrolls inside itself instead of losing its buttons off-screen. */
+  .admin-ui [role="dialog"] {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}

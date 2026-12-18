@@ -44,6 +44,7 @@ import { CheckoutOrderSummary } from "@/components/checkout/CheckoutOrderSummary
 import { EmptyCartState } from "@/components/cart/EmptyCartState";
 import { formatPrice } from "@/lib/format";
 import { trackInitiateCheckout } from "@/lib/analytics/track";
+import { TRAFFIC_SOURCE_KEY } from "@/lib/traffic-source";
 import { splitStreetAndNumber } from "@/lib/address-format";
 import { detailsFromSavedAddress, findSavedAddress, type CheckoutPrefill } from "@/lib/checkout-prefill";
 import { NEW_ADDRESS, SavedAddressPicker } from "@/components/checkout/SavedAddressPicker";
@@ -688,6 +689,7 @@ export function CheckoutForm({
       const result = await completeCheckoutAction(selectedPaymentId, {
         saveAddress: showSaveAddress && saveAddress,
         note: orderNote,
+        source: readTrafficSource(),
       });
       if (result.ok) {
         // The order consumed the cart (its cookie is gone). Saying so here
@@ -926,4 +928,13 @@ function SubmitButton({
       )}
     </div>
   );
+}
+
+// Where this visit came from (lib/traffic-source.ts), sent with the order.
+function readTrafficSource(): string | undefined {
+  try {
+    return window.sessionStorage.getItem(TRAFFIC_SOURCE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }

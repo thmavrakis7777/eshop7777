@@ -54,7 +54,11 @@ export default async function OrderConfirmationPage({
 
   return (
     <div className="container-shell py-10 md:py-16">
-      <PurchaseTracker orderId={order.id} totalAmount={order.total.amount} />
+      <PurchaseTracker
+        orderId={order.id}
+        totalAmount={order.total.amount}
+        items={order.items.map((i) => ({ id: i.sku || i.id, title: i.title, price: i.unitPrice.amount, quantity: i.quantity }))}
+      />
       <div className="mx-auto flex max-w-xl flex-col gap-8">
         <div className="flex flex-col items-center gap-2 text-center">
           <h1 className="font-display text-2xl text-ink md:text-3xl">Η παραγγελία σας ολοκληρώθηκε.</h1>

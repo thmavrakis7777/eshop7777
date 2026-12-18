@@ -189,3 +189,73 @@ export async function getLowStockItems(limit = 8): Promise<LowStockItem[]> {
     stock: r.stock_quantity,
   }));
 }
+
+/**
+ * «Πορεία πωλήσεων» (owner, 2026-12-18): where visitors drop out between
+ * putting something in the cart and placing the order. Built on our own
+ * cart and order rows, not on Google Analytics, so it counts every visitor,
+ * cookies accepted or not.
+ *
+ * Steps, for carts created in the last `days` days:
+ *  - withItems: a product went in (a completed cart counts even if its
+ *    items were cleared when the order was placed);
+ *  - withEmail: reached checkout and typed an email;
+ *  - withAddress: gave both the email and a delivery address (each step
+ *    counts only carts that passed the one before, so the bars only shrink);
+ *  - completed: became an order.
+ * Carts touched in the last hour are left out of the "stuck" products: that
+ * visitor may still be shopping.
+ */
+export type SalesFunnel = {
+  days: number;
+  withItems: number;
+  withEmail: number;
+  withAddress: number;
+  completed: number;
+  stuckProducts: Array<{ title: string; slug: string | null; carts: number; atCheckout: number }>;
+  orderSources: Array<{ source: string | null; orders: number }>;
+};
+
+export async function getSalesFunnel(days: number): Promise<SalesFunnel> {
+  const since = sql`now() - make_interval(days => ${days})`;
+  const [steps] = (await sql`
+    SELECT
+      COUNT(*) FILTER (WHERE c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id))::int AS with_items,
+      COUNT(*) FILTER (WHERE c.email IS NOT NULL AND (c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id)))::int AS with_email,
+      COUNT(*) FILTER (WHERE c.shipping_address IS NOT NULL AND c.email IS NOT NULL AND (c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id)))::int AS with_address,
+      COUNT(*) FILTER (WHERE c.status = 'completed')::int AS completed
+    FROM shop.cart c
+    WHERE c.created_at >= ${since}`) as unknown as Array<{
+    with_items: number; with_email: number; with_address: number; completed: number;
+  }>;
+
+  const stuck = (await sql`
+    SELECT i.title, i.product_slug AS slug,
+           COUNT(DISTINCT c.id)::int AS carts,
+           COUNT(DISTINCT c.id) FILTER (WHERE c.email IS NOT NULL)::int AS at_checkout
+      FROM shop.cart c
+      JOIN shop.cart_item i ON i.cart_id = c.id
+     WHERE c.status <> 'completed'
+       AND c.created_at >= ${since}
+       AND c.updated_at < now() - interval '1 hour'
+     GROUP BY i.title, i.product_slug
+     ORDER BY carts DESC, at_checkout DESC, i.title
+     LIMIT 8`) as unknown as Array<{ title: string; slug: string | null; carts: number; at_checkout: number }>;
+
+  const sources = (await sql`
+    SELECT o.source, COUNT(*)::int AS orders
+      FROM shop.orders o
+     WHERE o.created_at >= ${since} AND ${LIVE_ORDER_PREDICATE}
+     GROUP BY o.source
+     ORDER BY orders DESC`) as unknown as Array<{ source: string | null; orders: number }>;
+
+  return {
+    days,
+    withItems: steps?.with_items ?? 0,
+    withEmail: steps?.with_email ?? 0,
+    withAddress: steps?.with_address ?? 0,
+    completed: steps?.completed ?? 0,
+    stuckProducts: stuck.map((s) => ({ title: s.title, slug: s.slug, carts: s.carts, atCheckout: s.at_checkout })),
+    orderSources: sources,
+  };
+}

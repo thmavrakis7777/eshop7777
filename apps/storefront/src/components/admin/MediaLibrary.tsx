@@ -188,7 +188,7 @@ export function MediaLibrary({ items }: { items: MediaItem[] }) {
       </div>
 
       {/* Selection bar */}
-      <div className="sticky top-2 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2.5 text-sm">
+      <div className="sticky top-16 z-20 lg:top-2 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2.5 text-sm">
         <span className="text-ink-muted">
           {filtered.length} {filtered.length === 1 ? "εικόνα" : "εικόνες"}
           {selected.size > 0 && <span className="text-ink"> · {selected.size} επιλεγμένες</span>}

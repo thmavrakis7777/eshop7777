@@ -60,6 +60,46 @@ export const NAV: NavGroup[] = [
   { title: "Ρυθμίσεις", items: [{ label: "Ρυθμίσεις", href: "/admin/settings" }] },
 ];
 
+const BOTTOM_BAR = [
+  { label: "Παραγγελίες", href: "/admin/orders", icon: "orders" },
+  { label: "Προϊόντα", href: "/admin/products", icon: "products" },
+  { label: "Νέο", href: "/admin/products/new", icon: "plus" },
+  { label: "Απόθεμα", href: "/admin/inventory", icon: "stock" },
+] as const;
+
+type BarIconName = (typeof BOTTOM_BAR)[number]["icon"] | "menu";
+
+/** 20px line icons in the admin's monochrome style: stroke only, currentColor. */
+function BarIcon({ name }: { name: BarIconName }) {
+  const paths: Record<BarIconName, React.ReactNode> = {
+    orders: <path d="M4 4h12l-1 12H5L4 4Zm3 0a3 3 0 0 1 6 0" />,
+    products: <path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5v-7Zm0 0L10 10l7-3.5M10 10v7" />,
+    plus: (
+      <>
+        <circle cx="10" cy="10" r="7" />
+        <path d="M10 7v6M7 10h6" />
+      </>
+    ),
+    stock: <path d="M3 16h14M5 16V9h3v7M9 16V5h3v11M13 16v-5h3v5" />,
+    menu: <path d="M3 5h14M3 10h14M3 15h14" />,
+  };
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {paths[name]}
+    </svg>
+  );
+}
+
 function isActive(pathname: string, item: NavItem): boolean {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
 }
@@ -207,9 +247,52 @@ export function AdminShell({
         </div>
       )}
 
-      <main className="lg:pl-60">
-        <div className="mx-auto max-w-[80rem] px-5 py-8 md:px-8">{children}</div>
+      {/* pb on phones/tablets: room for the bottom bar below, so the last
+          button on every page is never hidden behind it. */}
+      <main className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60">
+        <div className="mx-auto max-w-[80rem] px-4 py-6 md:px-8 md:py-8">{children}</div>
       </main>
+
+      {/* Phone/tablet bottom bar: the screens used from the shop floor, one
+          tap away. Everything else stays in the ☰ drawer. */}
+      <nav
+        aria-label="Γρήγορη πλοήγηση"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {BOTTOM_BAR.map((item) => {
+            const active =
+              item.href === "/admin/products"
+                ? pathname.startsWith("/admin/products") && pathname !== "/admin/products/new"
+                : pathname.startsWith(item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${
+                    active ? "font-medium text-ink" : "text-ink-muted"
+                  }`}
+                >
+                  <BarIcon name={item.icon} />
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Άνοιγμα μενού διαχείρισης"
+              className="flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] text-ink-muted"
+            >
+              <BarIcon name="menu" />
+              Μενού
+            </button>
+          </li>
+        </ul>
+      </nav>
     </div>
   );
 }

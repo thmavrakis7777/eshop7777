@@ -4,6 +4,7 @@ import { PromoBannerBar } from "@/components/layout/PromoBannerBar";
 import { TopBars } from "@/components/layout/TopBars";
 import { ConsentBanner } from "@/components/layout/ConsentBanner";
 import { AnalyticsScripts } from "@/components/layout/AnalyticsScripts";
+import { TrafficSourceRecorder } from "@/components/layout/TrafficSourceRecorder";
 import { Header } from "@/components/layout/Header";
 import { resolvePhoneOrders } from "@/components/layout/PhoneOrders";
 import { getNavItems, type NavItem } from "@/lib/data/navigation";
@@ -287,6 +288,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       </CartUIProvider>
       <ConsentBanner settings={analyticsSettings} />
       <AnalyticsScripts settings={analyticsSettings} />
+      <TrafficSourceRecorder />
     </>
   );
 }

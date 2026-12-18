@@ -22,5 +22,6 @@ export const metadata: Metadata = {
 };
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  // .admin-ui scopes the phone-only admin rules at the end of globals.css.
+  return <div className="admin-ui">{children}</div>;
 }

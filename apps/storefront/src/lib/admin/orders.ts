@@ -133,6 +133,8 @@ export type AdminOrderDetail = {
   invoiceDoy: string | null;
   invoiceActivity: string | null;
   customerNote: string | null;
+  /** Where the visit came from (lib/traffic-source.ts); null before 2026-12-18 or when unknown. */
+  source: string | null;
   adminNote: string | null;
   courierName: string | null;
   trackingCode: string | null;
@@ -215,6 +217,7 @@ export async function getOrderDetail(id: string): Promise<AdminOrderDetail | nul
     invoiceDoy: (r.invoice_doy as string) ?? null,
     invoiceActivity: (r.invoice_activity as string) ?? null,
     customerNote: (r.customer_note as string) ?? null,
+    source: (r.source as string) ?? null,
     adminNote: (r.admin_note as string) ?? null,
     courierName: (r.courier_name as string) ?? null,
     trackingCode: (r.tracking_code as string) ?? null,

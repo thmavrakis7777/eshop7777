@@ -165,6 +165,107 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
     });
   }
 
+  // Shared by the phone cards and the table rows below.
+  function toneOf(r: InventoryRow, shown: number) {
+    return r.allowBackorder ? "text-ink-muted"
+      : shown <= 0 ? "text-danger"
+      : shown <= 5 ? "text-accent"
+      : "text-ink";
+  }
+
+  function stockControl(r: InventoryRow, shown: number, saving: boolean) {
+    return editing === r.variantId ? (
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") save(r.variantId);
+          if (e.key === "Escape") setEditing(null);
+        }}
+        autoFocus
+        inputMode={r.lengthStepCm != null ? "decimal" : "numeric"}
+        aria-label={r.lengthStepCm != null ? `Απόθεμα σε μέτρα για ${r.sku}` : `Απόθεμα για ${r.sku}`}
+        className="w-20 rounded-md border border-ink bg-bg px-2 py-1 text-right text-sm outline-none"
+      />
+    ) : (
+      <span className="inline-flex items-center gap-1.5">
+        <StepButton
+          label={`Μείωση αποθέματος για ${r.sku}`}
+          disabled={shown <= 0}
+          onClick={() => stock.nudge(r.variantId, -1, shown)}
+        >
+          −
+        </StepButton>
+        <span className="min-w-[3ch] text-center font-medium">
+          {r.lengthStepCm != null ? formatMetres(shown, r.lengthStepCm) : shown}
+        </span>
+        <StepButton
+          label={`Αύξηση αποθέματος για ${r.sku}`}
+          onClick={() => stock.nudge(r.variantId, 1, shown)}
+        >
+          +
+        </StepButton>
+        {/* Fixed-size slot so the row doesn't shift when it appears. */}
+        <span
+          aria-hidden
+          className={`h-1.5 w-1.5 rounded-full ${saving ? "animate-pulse bg-accent" : "bg-transparent"}`}
+        />
+        {saving && <span className="sr-only">Αποθήκευση…</span>}
+        {r.allowBackorder && <span className="text-xs">(backorder)</span>}
+      </span>
+    );
+  }
+
+  function rowActions(r: InventoryRow, shown: number, saving: boolean) {
+    return editing === r.variantId ? (
+      <span className="flex justify-end gap-1">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => save(r.variantId)}
+          className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-bg disabled:opacity-50"
+        >
+          OK
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditing(null)}
+          className="rounded-md border border-border px-2.5 py-1 text-xs"
+        >
+          Άκυρο
+        </button>
+      </span>
+    ) : (
+      <span className="flex justify-end gap-1">
+        <button
+          type="button"
+          aria-expanded={historyOf === r.variantId}
+          onClick={() => setHistoryOf(historyOf === r.variantId ? null : r.variantId)}
+          className="rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-surface hover:text-ink"
+        >
+          Ιστορικό {historyOf === r.variantId ? "▴" : "▾"}
+        </button>
+        <button
+          type="button"
+          // Waits for this row's −/+ to finish saving, so the
+          // box never opens on a number that is about to change.
+          disabled={saving}
+          onClick={() => {
+            setEditing(r.variantId);
+            setValue(
+              r.lengthStepCm != null
+                ? stepsToMetres(shown, r.lengthStepCm).toLocaleString("el-GR", { maximumFractionDigits: 2 })
+                : String(shown)
+            );
+          }}
+          className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-surface disabled:opacity-50"
+        >
+          Αλλαγή
+        </button>
+      </span>
+    );
+  }
+
   return (
     <>
       {msg && (
@@ -178,7 +279,42 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      {/* Phones: one card per variant. The same −/+, exact-figure box and
+          history as the table rows, laid out to fit 375px. */}
+      <ul className="divide-y divide-border rounded-lg border border-border bg-bg md:hidden">
+        {sorted.map((r) => {
+          const { shown, settled, saving } = stock.view(r);
+          return (
+            <li key={r.variantId} className="px-4 py-3">
+              <Link href={`/admin/products/${r.productId}`} className="text-sm leading-snug font-medium text-ink">
+                {r.productTitle}
+              </Link>
+              <div className="mt-0.5 text-xs text-ink-muted">
+                {r.hasSiblings && <>{r.variantTitle} · </>}
+                <span className="font-mono">{r.sku}</span>
+                {!r.isActive && <> · ανενεργό</>}
+                {r.reservedInCarts > 0 && (
+                  <>
+                    {" · "}
+                    {r.lengthStepCm != null ? formatMetres(r.reservedInCarts, r.lengthStepCm) : r.reservedInCarts} σε καλάθια
+                  </>
+                )}
+              </div>
+              <div className={`mt-2 flex flex-wrap items-center justify-between gap-2 tabular-nums ${toneOf(r, shown)}`}>
+                {stockControl(r, shown, saving)}
+                {rowActions(r, shown, saving)}
+              </div>
+              {historyOf === r.variantId && (
+                <div className="mt-3 rounded-md bg-surface/40 p-3">
+                  <StockHistory key={settled} variantId={r.variantId} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
         <table className="w-full min-w-[44rem] border-collapse text-sm">
           <thead>
             <tr>
@@ -192,11 +328,7 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
           <tbody>
             {sorted.map((r) => {
               const { shown, settled, saving } = stock.view(r);
-              const tone =
-                r.allowBackorder ? "text-ink-muted"
-                  : shown <= 0 ? "text-danger"
-                  : shown <= 5 ? "text-accent"
-                  : "text-ink";
+              const tone = toneOf(r, shown);
               return (
                 <Fragment key={r.variantId}>
                 <tr className="transition-colors hover:bg-surface">
@@ -218,95 +350,10 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                       : "—"}
                   </td>
                   <td className={`border-b border-border px-4 py-2 text-right tabular-nums ${tone}`}>
-                    {editing === r.variantId ? (
-                      <input
-                        value={value}
-                        onChange={(e) => setValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") save(r.variantId);
-                          if (e.key === "Escape") setEditing(null);
-                        }}
-                        autoFocus
-                        inputMode={r.lengthStepCm != null ? "decimal" : "numeric"}
-                        aria-label={r.lengthStepCm != null ? `Απόθεμα σε μέτρα για ${r.sku}` : `Απόθεμα για ${r.sku}`}
-                        className="w-20 rounded-md border border-ink bg-bg px-2 py-1 text-right text-sm outline-none"
-                      />
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        <StepButton
-                          label={`Μείωση αποθέματος για ${r.sku}`}
-                          disabled={shown <= 0}
-                          onClick={() => stock.nudge(r.variantId, -1, shown)}
-                        >
-                          −
-                        </StepButton>
-                        <span className="min-w-[3ch] text-center font-medium">
-                          {r.lengthStepCm != null ? formatMetres(shown, r.lengthStepCm) : shown}
-                        </span>
-                        <StepButton
-                          label={`Αύξηση αποθέματος για ${r.sku}`}
-                          onClick={() => stock.nudge(r.variantId, 1, shown)}
-                        >
-                          +
-                        </StepButton>
-                        {/* Fixed-size slot so the row doesn't shift when it appears. */}
-                        <span
-                          aria-hidden
-                          className={`h-1.5 w-1.5 rounded-full ${saving ? "animate-pulse bg-accent" : "bg-transparent"}`}
-                        />
-                        {saving && <span className="sr-only">Αποθήκευση…</span>}
-                        {r.allowBackorder && <span className="text-xs">(backorder)</span>}
-                      </span>
-                    )}
+                    {stockControl(r, shown, saving)}
                   </td>
                   <td className="border-b border-border px-3 py-2.5 text-right">
-                    {editing === r.variantId ? (
-                      <span className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          disabled={pending}
-                          onClick={() => save(r.variantId)}
-                          className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-bg disabled:opacity-50"
-                        >
-                          OK
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(null)}
-                          className="rounded-md border border-border px-2.5 py-1 text-xs"
-                        >
-                          Άκυρο
-                        </button>
-                      </span>
-                    ) : (
-                      <span className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          aria-expanded={historyOf === r.variantId}
-                          onClick={() => setHistoryOf(historyOf === r.variantId ? null : r.variantId)}
-                          className="rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-surface hover:text-ink"
-                        >
-                          Ιστορικό {historyOf === r.variantId ? "▴" : "▾"}
-                        </button>
-                        <button
-                          type="button"
-                          // Waits for this row's −/+ to finish saving, so the
-                          // box never opens on a number that is about to change.
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(r.variantId);
-                            setValue(
-                              r.lengthStepCm != null
-                                ? stepsToMetres(shown, r.lengthStepCm).toLocaleString("el-GR", { maximumFractionDigits: 2 })
-                                : String(shown)
-                            );
-                          }}
-                          className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-surface disabled:opacity-50"
-                        >
-                          Αλλαγή
-                        </button>
-                      </span>
-                    )}
+                    {rowActions(r, shown, saving)}
                   </td>
                 </tr>
                 {historyOf === r.variantId && (

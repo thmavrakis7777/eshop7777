@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { sql } from "@/lib/db/client";
+import { sql, type Tx } from "@/lib/db/client";
+import { normalizePhone } from "@/lib/address-format";
 import { computeTotals } from "@/lib/cart-totals";
 import { isHeraklionAddress } from "@/lib/heraklion";
 import { isQuantityAvailable } from "@/lib/stock";
@@ -287,6 +288,12 @@ export async function completeOrder(
         ${cart.invoice_doy}, ${cart.invoice_activity}, ${customerNote})
       RETURNING id, order_number`;
 
+    await recordOrderContact(tx, {
+      customerId: customerId ?? cart.customer_id,
+      email: cart.email,
+      address: cart.shipping_address as Record<string, unknown> | null,
+    });
+
     for (const item of items) {
       const fromShelf = shelfUnits.get(item.variant_id) ?? item.quantity;
       await tx`
@@ -392,4 +399,58 @@ export async function completeOrder(
       loyaltyReward: loyaltyReward ? { code: loyaltyReward.code, endsAt: loyaltyReward.endsAt?.toISOString() ?? null } : null,
     };
   });
+}
+
+/**
+ * Keeps a customer record for everyone who orders (owner, 2026-12-18): the
+ * admin's «Πελάτες» is the shop's contact list, and a guest's mobile used to
+ * live only on the order, so deleting an order lost the customer.
+ *
+ * Runs inside the order transaction, so an order never exists without its
+ * contact. Guests get a passwordless row (the one registerCustomer later
+ * upgrades) and their orders stay unlinked (customer_id NULL), exactly as
+ * before. Phone and address go to the admin-only order_* columns (0048), so
+ * a registration claiming that email sees none of it. Names only fill
+ * blanks: what a customer typed into their own account wins.
+ */
+async function recordOrderContact(
+  tx: Tx,
+  input: { customerId: string | null; email: string; address: Record<string, unknown> | null }
+): Promise<void> {
+  const text = (key: string) => {
+    const v = input.address?.[key];
+    return typeof v === "string" && v.trim() ? v.trim() : null;
+  };
+  const firstName = text("first_name");
+  const lastName = text("last_name");
+  const rawPhone = text("phone");
+  const phone = rawPhone ? normalizePhone(rawPhone) : null;
+  const address = input.address ? JSON.stringify(input.address) : null;
+
+  const [row] = input.customerId
+    ? await tx<{ id: string }[]>`SELECT id FROM shop.customer WHERE id = ${input.customerId}`
+    : await tx<{ id: string }[]>`
+        SELECT id FROM shop.customer WHERE lower(email) = lower(${input.email}) FOR UPDATE`;
+
+  if (row) {
+    await tx`
+      UPDATE shop.customer
+         SET first_name = COALESCE(NULLIF(first_name, ''), ${firstName}),
+             last_name = COALESCE(NULLIF(last_name, ''), ${lastName}),
+             order_phone = COALESCE(${phone}, order_phone),
+             order_address = COALESCE(${address}::jsonb, order_address),
+             last_order_at = now()
+       WHERE id = ${row.id}`;
+    return;
+  }
+
+  await tx`
+    INSERT INTO shop.customer (email, first_name, last_name, order_phone, order_address, last_order_at)
+    VALUES (${input.email}, ${firstName}, ${lastName}, ${phone}, ${address}::jsonb, now())
+    ON CONFLICT DO NOTHING`;
+}
+
+/** Where the visit that placed this order came from (lib/traffic-source.ts). */
+export async function setOrderSource(orderId: string, source: string): Promise<void> {
+  await sql`UPDATE shop.orders SET source = ${source} WHERE id = ${orderId} AND source IS NULL`;
 }

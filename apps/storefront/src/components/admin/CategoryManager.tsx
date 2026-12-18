@@ -117,7 +117,11 @@ export function CategoryManager({
           return (
             <div key={c.id} className="border-b border-border last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-surface">
-                <div className="min-w-0 flex-1" style={{ paddingLeft: `${c.depth * 1.5}rem` }}>
+                {/* Half the indent on phones, where 1.5rem a level ate the row. */}
+                <div
+                  className="min-w-0 flex-1 pl-[calc(var(--depth)*0.75rem)] md:pl-[calc(var(--depth)*1.5rem)]"
+                  style={{ "--depth": c.depth } as React.CSSProperties}
+                >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {/* ├ while more siblings follow, └ on the last one — the
                         same shape a file tree uses, so parent/child/grandchild
@@ -147,7 +151,7 @@ export function CategoryManager({
                   {c.productCount} {c.productCount === 1 ? "προϊόν" : "προϊόντα"}
                 </span>
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <IconButton
                     label="Μετακίνηση πάνω"
                     disabled={!canUp || pending}
@@ -167,7 +171,7 @@ export function CategoryManager({
                   {c.pageType === "products" && (
                     <Link
                       href={`/admin/categories/${c.id}/products-order`}
-                      className="rounded-md border border-border px-2.5 py-1 text-sm hover:bg-surface"
+                      className="inline-flex items-center rounded-md border border-border px-2.5 py-1 text-sm whitespace-nowrap hover:bg-surface max-md:min-h-10"
                     >
                       Σειρά προϊόντων
                     </Link>

@@ -11,7 +11,17 @@ import { trackPurchase } from "@/lib/analytics/track";
  * dedup key precisely because it has to survive a hard refresh, not just a
  * re-render.
  */
-export function PurchaseTracker({ orderId, totalAmount }: { orderId: string; totalAmount: number }) {
+type TrackedItem = { id: string; title: string; price: number; quantity: number };
+
+export function PurchaseTracker({
+  orderId,
+  totalAmount,
+  items,
+}: {
+  orderId: string;
+  totalAmount: number;
+  items?: TrackedItem[];
+}) {
   useEffect(() => {
     const key = `mavrakishome:purchase-tracked:${orderId}`;
     try {
@@ -21,7 +31,9 @@ export function PurchaseTracker({ orderId, totalAmount }: { orderId: string; tot
       // Storage unavailable — fall through and track anyway rather than
       // silently dropping a real purchase event over a non-critical guard.
     }
-    trackPurchase({ id: orderId, totalAmount });
+    trackPurchase({ id: orderId, totalAmount, items });
+    // Once per order: items is a fresh array each render, not a trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId, totalAmount]);
 
   return null;

@@ -65,7 +65,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function SectionTitle({ children, hint }: { children: ReactNode; hint?: string }) {
+export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="mb-4 flex items-baseline justify-between gap-4">
       <h2 className="text-sm font-semibold tracking-wide text-ink uppercase">{children}</h2>
@@ -180,11 +180,12 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 // Table
 // ---------------------------------------------------------------------------
 
-export function Table({ children }: { children: ReactNode }) {
+export function Table({ children, hideOnPhone = false }: { children: ReactNode; hideOnPhone?: boolean }) {
   // overflow-x-auto on the wrapper, never on the page: a wide table scrolls
   // inside itself rather than making the whole layout scroll sideways.
+  // hideOnPhone: the page renders a <MobileList> of cards below md instead.
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className={`overflow-x-auto rounded-lg border border-border ${hideOnPhone ? "hidden md:block" : ""}`}>
       <table className="w-full min-w-[40rem] border-collapse text-sm">{children}</table>
     </div>
   );
@@ -238,6 +239,27 @@ export function LinkedRow({ href, children }: { href: string; children: ReactNod
         </Link>
       </td>
     </tr>
+  );
+}
+
+/**
+ * The phone version of a linked table: one card per row, the whole card the
+ * tap target. Pair with <Table hideOnPhone>, which shows from md up.
+ */
+export function MobileList({ children }: { children: ReactNode }) {
+  return <ul className="divide-y divide-border rounded-lg border border-border bg-bg md:hidden">{children}</ul>;
+}
+
+export function MobileRow({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-surface">
+        <div className="min-w-0 flex-1">{children}</div>
+        <span aria-hidden className="text-ink-muted">
+          →
+        </span>
+      </Link>
+    </li>
   );
 }
 

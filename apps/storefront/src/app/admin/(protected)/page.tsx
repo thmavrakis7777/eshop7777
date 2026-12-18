@@ -4,11 +4,15 @@ import {
   getDashboardMetrics,
   getLowStockItems,
   getRecentOrders,
+  getSalesFunnel,
 } from "@/lib/admin/dashboard";
+import { SalesFunnelCard } from "@/components/admin/SalesFunnelCard";
 import {
   Card,
   EmptyState,
   LinkedRow,
+  MobileList,
+  MobileRow,
   PageHeader,
   SectionTitle,
   StatCard,
@@ -20,14 +24,21 @@ import {
   money,
 } from "@/components/admin/ui/primitives";
 
-export default async function AdminDashboard() {
-  // Four independent queries in parallel — the metrics block is itself a
-  // single statement, so this is four round trips for the whole page.
-  const [metrics, recentOrders, bestSellers, lowStock] = await Promise.all([
+export default async function AdminDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodos?: string }>;
+}) {
+  const { periodos } = await searchParams;
+  const funnelDays = periodos === "90" ? 90 : 30;
+  // Independent queries in parallel — the metrics block is itself a single
+  // statement, the sales funnel three small ones.
+  const [metrics, recentOrders, bestSellers, lowStock, funnel] = await Promise.all([
     getDashboardMetrics(),
     getRecentOrders(8),
     getBestSellers(5),
     getLowStockItems(6),
+    getSalesFunnel(funnelDays),
   ]);
 
   return (
@@ -74,8 +85,10 @@ export default async function AdminDashboard() {
         />
       </div>
 
+      <SalesFunnelCard funnel={funnel} />
+
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <section className="lg:col-span-2">
+        <section className="min-w-0 lg:col-span-2">
           <SectionTitle hint={`${metrics.activeProducts} από ${metrics.totalProducts} προϊόντα ενεργά`}>
             Πρόσφατες παραγγελίες
           </SectionTitle>
@@ -85,7 +98,23 @@ export default async function AdminDashboard() {
               description="Μόλις γίνει η πρώτη παραγγελία, θα εμφανιστεί εδώ με την κατάστασή της."
             />
           ) : (
-            <Table>
+            <>
+            <MobileList>
+              {recentOrders.map((o) => (
+                <MobileRow key={o.id} href={`/admin/orders/${o.id}`}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium tabular-nums text-ink">#{o.orderNumber}</span>
+                    <span className="font-medium tabular-nums text-ink">{money(o.totalCents)}</span>
+                  </div>
+                  <div className="mt-0.5 truncate text-xs text-ink-muted">{o.email}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                    <StatusBadge value={o.status} kind="order" />
+                    <span>{formatDateTime(o.createdAt)}</span>
+                  </div>
+                </MobileRow>
+              ))}
+            </MobileList>
+            <Table hideOnPhone>
               <thead>
                 <tr>
                   <Th>Αριθμός</Th>
@@ -112,6 +141,7 @@ export default async function AdminDashboard() {
                 ))}
               </tbody>
             </Table>
+            </>
           )}
         </section>
 

@@ -6,6 +6,7 @@ import { OrderStatusControls } from "@/components/admin/OrderStatusControls";
 import { ReadyNotificationControls, ShipmentControls } from "@/components/admin/ShipmentControls";
 import { DeleteOrderControls } from "@/components/admin/DeleteOrderControls";
 import { formatMetres, perMetreCents } from "@/lib/length";
+import { trafficSourceLabel } from "@/lib/traffic-source";
 import {
   Card,
   PageHeader,
@@ -76,10 +77,10 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
     <>
       <PageHeader
         title={`Παραγγελία #${order.orderNumber}`}
-        description={formatDateTime(order.createdAt)}
+        description={`${formatDateTime(order.createdAt)} · Πηγή: ${trafficSourceLabel(order.source)}`}
         breadcrumb={[{ label: "Παραγγελίες", href: "/admin/orders" }, { label: `#${order.orderNumber}` }]}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <StatusBadge value={order.status} kind="order" />
             <StatusBadge value={order.paymentStatus} kind="payment" />
             <StatusBadge value={order.fulfillmentStatus} kind="fulfillment" />
@@ -88,11 +89,13 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
       />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <section>
             <SectionTitle hint={`${itemCount} τεμάχια`}>Προϊόντα</SectionTitle>
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[34rem] border-collapse text-sm">
+              {/* Phones: no unit-price column (it shows under the title
+                  instead) and no minimum width, so all of it fits. */}
+              <table className="w-full border-collapse text-sm md:min-w-[34rem]">
                 <thead>
                   <tr>
                     <th scope="col" className="border-b border-border bg-surface px-4 py-2.5 text-left text-xs font-semibold text-ink-muted">
@@ -101,7 +104,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                     <th scope="col" className="border-b border-border bg-surface px-4 py-2.5 text-right text-xs font-semibold text-ink-muted">
                       Ποσ.
                     </th>
-                    <th scope="col" className="border-b border-border bg-surface px-4 py-2.5 text-right text-xs font-semibold text-ink-muted">
+                    <th scope="col" className="hidden border-b border-border bg-surface px-4 py-2.5 text-right text-xs font-semibold text-ink-muted md:table-cell">
                       Τιμή
                     </th>
                     <th scope="col" className="border-b border-border bg-surface px-4 py-2.5 text-right text-xs font-semibold text-ink-muted">
@@ -129,6 +132,11 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                           <div className="text-sm text-ink">Χρώμα: {item.variantTitle}</div>
                         )}
                         {item.sku && <div className="font-mono text-xs text-ink-muted">{item.sku}</div>}
+                        <div className="text-xs tabular-nums text-ink-muted md:hidden">
+                          {item.lengthStepCm != null
+                            ? `${money(perMetreCents(item.unitPriceCents, item.lengthStepCm))}/μ`
+                            : `${money(item.unitPriceCents)} / τεμ.`}
+                        </div>
                         {/* Units sold at stock 0 on a «Κατόπιν παραγγελίας»
                             product: to order from the supplier, and the
                             customer is waiting for a call about the date. */}
@@ -151,7 +159,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                           item.quantity
                         )}
                       </td>
-                      <td className="border-b border-border px-4 py-3 text-right tabular-nums text-ink-muted">
+                      <td className="hidden border-b border-border px-4 py-3 text-right tabular-nums text-ink-muted md:table-cell">
                         {item.lengthStepCm != null
                           ? `${money(perMetreCents(item.unitPriceCents, item.lengthStepCm))}/μ`
                           : money(item.unitPriceCents)}

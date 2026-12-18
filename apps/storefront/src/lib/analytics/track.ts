@@ -5,6 +5,7 @@ import { getConsentSnapshot } from "@/lib/consent-storage";
 declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
@@ -33,6 +34,26 @@ function track(event: string, params: Record<string, unknown>, eventId: string):
   window.fbq("track", event, params, { eventID: eventId });
 }
 
+/**
+ * GA4 side of the same events (2026-12-18). Until now only the Meta Pixel
+ * got them, so Analytics showed 0 € revenue while real orders came in.
+ * Gated on the `analytics` consent category, the same one that loads
+ * gtag in AnalyticsScripts.tsx. gtag loads afterInteractive, so an event
+ * fired on first render (product view, the confirmation page's purchase)
+ * can arrive before `window.gtag` exists: retry for a few seconds rather
+ * than drop it. A visitor who never consented never gets gtag, so the
+ * retries simply run out.
+ */
+function ga(event: string, params: Record<string, unknown>, attempt = 0): void {
+  if (typeof window === "undefined") return;
+  if (!getConsentSnapshot()?.analytics) return;
+  if (typeof window.gtag !== "function") {
+    if (attempt < 10) window.setTimeout(() => ga(event, params, attempt + 1), 500);
+    return;
+  }
+  window.gtag("event", event, { currency: "EUR", ...params });
+}
+
 export function trackViewContent(product: {
   id: string;
   title: string;
@@ -49,6 +70,10 @@ export function trackViewContent(product: {
     },
     `view-${product.id}`
   );
+  ga("view_item", {
+    value: product.price.amount,
+    items: [{ item_id: product.id, item_name: product.title, price: product.price.amount }],
+  });
 }
 
 export function trackAddToCart(item: {
@@ -70,6 +95,10 @@ export function trackAddToCart(item: {
     // render are two real AddToCart events, not a duplicate to suppress.
     `addtocart-${item.variantId}-${item.quantity}`
   );
+  ga("add_to_cart", {
+    value: item.unitPriceAmount * item.quantity,
+    items: [{ item_id: item.variantId, item_name: item.title, price: item.unitPriceAmount, quantity: item.quantity }],
+  });
 }
 
 export function trackInitiateCheckout(cart: {
@@ -88,8 +117,18 @@ export function trackInitiateCheckout(cart: {
     },
     `checkout-${cart.id}`
   );
+  ga("begin_checkout", { value: cart.totalAmount, items: cart.itemIds.map((id) => ({ item_id: id })) });
 }
 
-export function trackPurchase(order: { id: string; totalAmount: number }): void {
+export function trackPurchase(order: {
+  id: string;
+  totalAmount: number;
+  items?: Array<{ id: string; title: string; price: number; quantity: number }>;
+}): void {
   track("Purchase", { value: order.totalAmount, currency: "EUR" }, `purchase-${order.id}`);
+  ga("purchase", {
+    transaction_id: order.id,
+    value: order.totalAmount,
+    items: (order.items ?? []).map((i) => ({ item_id: i.id, item_name: i.title, price: i.price, quantity: i.quantity })),
+  });
 }

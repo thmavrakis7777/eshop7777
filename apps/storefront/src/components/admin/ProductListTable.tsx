@@ -101,7 +101,7 @@ export function ProductListTable({
       )}
 
       {selected.size > 0 && (
-        <div className="sticky top-2 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-ink bg-bg px-4 py-3 shadow-sm">
+        <div className="sticky top-16 z-20 lg:top-2 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-ink bg-bg px-4 py-3 shadow-sm">
           <span className="text-sm font-medium text-ink">{selected.size} επιλεγμένα</span>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <BulkButton onClick={() => request({ kind: "activate" })} disabled={pending}>
@@ -199,7 +199,118 @@ export function ProductListTable({
         />
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      {/* Phones: one card per product instead of a 52rem table that hides
+          price, stock and status off-screen. Same quick edits, same selection. */}
+      <div className="md:hidden">
+        <label className="mb-2 flex min-h-11 items-center gap-3 px-1 text-sm text-ink-muted">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={toggleAll}
+            className="h-5 w-5 accent-ink"
+          />
+          Επιλογή όλων
+        </label>
+        <ul className="divide-y divide-border rounded-lg border border-border bg-bg">
+          {products.map((p) => {
+            const isSelected = selected.has(p.id);
+            const stockTone = p.totalStock <= 0 ? "text-danger" : p.totalStock <= 5 ? "text-accent" : "text-ink";
+            return (
+              <li key={p.id} className={`flex gap-3 p-3 ${isSelected ? "bg-surface-strong/60" : ""}`}>
+                <label className="-m-1 flex h-11 w-9 shrink-0 items-start justify-center pt-2.5">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggle(p.id)}
+                    aria-label={`Επιλογή ${p.title}`}
+                    className="h-5 w-5 accent-ink"
+                  />
+                </label>
+                <Link href={`/admin/products/${p.id}`} tabIndex={-1} aria-hidden className="shrink-0">
+                  {p.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- admin-only thumbnail
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-14 w-14 rounded-md border border-border object-cover"
+                    />
+                  ) : (
+                    <div className="h-14 w-14 rounded-md border border-border bg-surface" />
+                  )}
+                </Link>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-2">
+                    <Link
+                      href={`/admin/products/${p.id}`}
+                      className="min-w-0 flex-1 text-sm leading-snug font-medium text-ink"
+                    >
+                      {p.title}
+                    </Link>
+                    <StatusToggle id={p.id} title={p.title} isActive={p.isActive} />
+                  </div>
+                  <div className="mt-0.5 text-xs text-ink-muted">
+                    {p.code ?? "—"}
+                    {p.categoryName && <> · {p.categoryName}</>}
+                    {p.variantCount > 1 && <> · {p.variantCount} παραλλαγές</>}
+                    {p.imageCount === 0 && <span className="text-accent"> · χωρίς εικόνα</span>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm tabular-nums">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-ink-muted">Τιμή</span>
+                      {p.variantCount === 1 && p.minPriceCents != null ? (
+                        <InlineEdit
+                          label={`Τιμή: ${p.title}`}
+                          initial={centsToInput(p.minPriceCents)}
+                          onSave={(value) => quickEditProductAction(p.id, { field: "price", value })}
+                          inputMode="decimal"
+                          inputClassName="w-24"
+                          className="py-1.5 font-medium"
+                          suffix={p.lengthStepCm != null ? "€/μ" : "€"}
+                        >
+                          {priceRange(p)}
+                          {p.lengthStepCm != null && <span className="text-ink-muted">/μ</span>}
+                        </InlineEdit>
+                      ) : (
+                        <VariantsLink id={p.id}>{priceRange(p)}</VariantsLink>
+                      )}
+                      {p.onSale && <span className="text-xs text-accent">προσφορά</span>}
+                    </div>
+                    <div className={`flex items-center gap-1.5 ${stockTone}`}>
+                      <span className="text-xs text-ink-muted">Απόθεμα</span>
+                      {p.variantCount === 1 ? (
+                        <InlineEdit
+                          label={`Απόθεμα: ${p.title}`}
+                          initial={
+                            p.lengthStepCm != null
+                              ? String(stepsToMetres(p.totalStock, p.lengthStepCm)).replace(".", ",")
+                              : String(p.totalStock)
+                          }
+                          onSave={(value) =>
+                            quickEditProductAction(p.id, { field: "stock", value, expected: p.totalStock })
+                          }
+                          inputMode={p.lengthStepCm != null ? "decimal" : "numeric"}
+                          inputClassName="w-20"
+                          className="py-1.5 font-medium"
+                          suffix={p.lengthStepCm != null ? "μ" : undefined}
+                        >
+                          {p.lengthStepCm != null ? formatMetres(p.totalStock, p.lengthStepCm) : p.totalStock}
+                        </InlineEdit>
+                      ) : (
+                        <VariantsLink id={p.id}>
+                          {p.lengthStepCm != null ? formatMetres(p.totalStock, p.lengthStepCm) : p.totalStock}
+                        </VariantsLink>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
         <table className="w-full min-w-[52rem] border-collapse text-sm">
           <thead>
             <tr>
