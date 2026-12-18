@@ -425,7 +425,11 @@ async function recordOrderContact(
   const lastName = text("last_name");
   const rawPhone = text("phone");
   const phone = rawPhone ? normalizePhone(rawPhone) : null;
-  const address = input.address ? JSON.stringify(input.address) : null;
+  // tx.json, as lib/db/cart.ts writes shipping_address: a JSON.stringify'd
+  // string cast with ::jsonb was encoded a second time by the driver and
+  // stored as one JSON string instead of an object (found on test order
+  // #1037, 2026-12-18).
+  const address = input.address ? tx.json(input.address as Parameters<typeof tx.json>[0]) : null;
 
   const [row] = input.customerId
     ? await tx<{ id: string }[]>`SELECT id FROM shop.customer WHERE id = ${input.customerId}`
@@ -438,7 +442,7 @@ async function recordOrderContact(
          SET first_name = COALESCE(NULLIF(first_name, ''), ${firstName}),
              last_name = COALESCE(NULLIF(last_name, ''), ${lastName}),
              order_phone = COALESCE(${phone}, order_phone),
-             order_address = COALESCE(${address}::jsonb, order_address),
+             order_address = COALESCE(${address}, order_address),
              last_order_at = now()
        WHERE id = ${row.id}`;
     return;
@@ -446,7 +450,7 @@ async function recordOrderContact(
 
   await tx`
     INSERT INTO shop.customer (email, first_name, last_name, order_phone, order_address, last_order_at)
-    VALUES (${input.email}, ${firstName}, ${lastName}, ${phone}, ${address}::jsonb, now())
+    VALUES (${input.email}, ${firstName}, ${lastName}, ${phone}, ${address}, now())
     ON CONFLICT DO NOTHING`;
 }
 
