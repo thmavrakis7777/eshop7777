@@ -33,10 +33,10 @@ export function FooterNewsletterForm({ className = "mt-3 max-w-xs" }: { classNam
         return;
       }
       if (res.status === "already_subscribed") {
-        setResult({ kind: "error", text: "Αυτό το email είναι ήδη εγγεγραμμένο." });
+        setResult({ kind: "error", text: "Αυτό το email είναι ήδη μέλος της οικογένειας MAVRAKIS HOME." });
         return;
       }
-      setResult({ kind: "success", text: "Ευχαριστούμε για την εγγραφή σας!" });
+      setResult({ kind: "success", text: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME! Θα μαθαίνετε πρώτοι για νέα προϊόντα και προσφορές." });
       setEmail("");
     });
   }

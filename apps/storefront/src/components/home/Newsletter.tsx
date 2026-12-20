@@ -15,8 +15,8 @@ const DEFAULTS = {
 };
 
 const MESSAGES = {
-  subscribed: "Ευχαριστούμε! Η εγγραφή σας στη λέσχη MAVRAKIS HOME ολοκληρώθηκε.",
-  already_subscribed: "Αυτό το email είναι ήδη εγγεγραμμένο στη λίστα μας.",
+  subscribed: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME! Θα μαθαίνετε πρώτοι για νέα προϊόντα και προσφορές.",
+  already_subscribed: "Αυτό το email είναι ήδη μέλος της οικογένειας MAVRAKIS HOME.",
   error: "Κάτι πήγε στραβά. Παρακαλούμε δοκιμάστε ξανά.",
   consent: "Χρειαζόμαστε τη συναίνεσή σας για να σας εγγράψουμε στο newsletter.",
 };

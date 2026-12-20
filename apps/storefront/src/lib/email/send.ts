@@ -105,8 +105,8 @@ export async function sendWelcomeEmail(to: string, firstName: string): Promise<v
 }
 
 const NEWSLETTER_DEFAULTS = {
-  subject: (storeName: string) => `Καλώς ήρθατε στη λέσχη ${storeName}`,
-  heading: (storeName: string) => `Καλώς ήρθατε στη λέσχη ${storeName}`,
+  subject: (storeName: string) => `Καλώς ήρθατε στην οικογένεια ${storeName}`,
+  heading: (storeName: string) => `Καλώς ήρθατε στην οικογένεια ${storeName}`,
   body: "Ευχαριστούμε που εγγραφήκατε! Θα λαμβάνετε νέες αφίξεις, οδηγούς αγορών και αποκλειστικές προσφορές απευθείας στο inbox σας.",
 };
 

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/Icons";
 import { StoreLogo } from "./StoreLogo";
 import { CookieSettingsLink } from "./CookieSettingsLink";
-import { FooterNewsletterForm } from "./FooterNewsletterForm";
+import { FooterNewsletterBlock } from "./FooterNewsletterBlock";
 import type { SiteSettings } from "@/lib/data/site-settings";
 import type { NavCategory } from "@/lib/types";
 import { storeMapsUrl } from "@/lib/maps";
@@ -57,8 +57,8 @@ const contactLink = "inline-flex min-w-0 items-start gap-2.5 text-ink-muted tran
 const contactIcon = "mt-0.5 h-4 w-4 shrink-0";
 
 /**
- * Row 1: brand, tagline and social on the left, the four link columns on the
- * right. Row 2: contact details and the newsletter. Then the © / payment bar (owner asked for a
+ * Row 1: contact details + social, and the newsletter (not on the homepage).
+ * Row 2: brand and tagline, then the four link columns. Then the © / payment bar (owner asked for a
  * tidier footer, 2026-12-20). Everything the top row shows comes from Settings
  * (Content → Header & Footer), and each block hides itself when its settings
  * are empty, so an unconfigured store never renders an empty heading.
@@ -104,17 +104,70 @@ export function Footer({
   return (
     <footer className="mt-24 border-t border-border bg-surface">
       <div className="container-shell py-12">
-        {/* lg: brand on the left (4 of 12), the four link columns on the
-            right (8 of 12) — one full row, no half-empty band. */}
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
-          <div className="lg:col-span-4">
-            <StoreLogo storeName={storeName} logoUrl={logoUrl} href={null} className="font-brand text-xl text-ink" />
-            <p className="mt-3 max-w-sm whitespace-pre-line text-sm text-ink-muted">
-              {settings?.footerTagline || DEFAULT_TAGLINE}
-            </p>
-
+        {/* Row 1 (owner, 2026-12-20): how to reach us + social, and the
+            newsletter (left out on the homepage — FooterNewsletterBlock). */}
+        <div className="flex flex-col gap-10 lg:flex-row lg:justify-between lg:gap-12">
+          <div className="min-w-0">
+            {hasContact && (
+              <>
+                <h3 className={heading}>Επικοινωνία</h3>
+                <div className="mt-4">
+            <ul className="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:gap-x-8 sm:gap-y-3">
+              {settings?.contactPhone && (
+                <li>
+                  <a href={telHref(settings.contactPhone)} className={contactLink}>
+                    <PhoneIcon className={contactIcon} />
+                    <span className="tabular-nums">{settings.contactPhone}</span>
+                  </a>
+                </li>
+              )}
+              {whatsapp && (
+                <li>
+                  <a
+                    href={`https://wa.me/${normalizeWhatsappPhone(whatsapp)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={contactLink}
+                  >
+                    <WhatsAppIcon className={contactIcon} />
+                    <span>
+                      WhatsApp <span className="tabular-nums">{formatWhatsappPhoneLocal(whatsapp)}</span>
+                    </span>
+                  </a>
+                </li>
+              )}
+              {settings?.contactEmail && (
+                <li>
+                  <a href={`mailto:${settings.contactEmail}`} className={contactLink}>
+                    <MailIcon className={contactIcon} />
+                    <span className="break-all">{settings.contactEmail}</span>
+                  </a>
+                </li>
+              )}
+              {settings?.contactAddress && (
+                <li className="flex items-start gap-2.5 text-ink-muted">
+                  <MapPinIcon className={contactIcon} />
+                  <span>
+                    <span className="whitespace-pre-line">{settings.contactAddress}</span>
+                    {mapsUrl && (
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 block text-xs underline underline-offset-2 transition-colors hover:text-ink"
+                      >
+                        Οδηγίες στον χάρτη
+                      </a>
+                    )}
+                  </span>
+                </li>
+              )}
+            </ul>
+                </div>
+              </>
+            )}
             {socialLinks.length > 0 && (
-              <div className="mt-6 flex items-center gap-2" aria-label="Ακολουθήστε μας">
+              <div className="mt-5 flex items-center gap-2" aria-label="Ακολουθήστε μας">
                 {socialLinks.map(({ href, label, Icon }) => (
                   <a
                     key={label}
@@ -129,6 +182,18 @@ export function Footer({
                 ))}
               </div>
             )}
+          </div>
+          <FooterNewsletterBlock headingClassName={heading} />
+        </div>
+
+        {/* Row 2: brand on the left (4 of 12), the four link columns on the
+            right (8 of 12). */}
+        <div className="mt-10 grid gap-10 border-t border-border pt-10 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-4">
+            <StoreLogo storeName={storeName} logoUrl={logoUrl} href={null} className="font-brand text-xl text-ink" />
+            <p className="mt-3 max-w-sm whitespace-pre-line text-sm text-ink-muted">
+              {settings?.footerTagline || DEFAULT_TAGLINE}
+            </p>
           </div>
 
           {/* Two independent mobile stacks (sm:contents flattens them back
@@ -148,80 +213,6 @@ export function Footer({
               <FooterColumn className="sm:order-2" title="Βοήθεια" links={helpLinks} />
               <FooterColumn className="sm:order-4" title="Νομικά" links={legalLinks} />
             </div>
-          </div>
-        </div>
-
-        {/* Second row: how to reach us, and the newsletter. */}
-        <div className="mt-10 grid gap-8 border-t border-border pt-8 lg:grid-cols-12 lg:gap-8">
-          <div className="lg:col-span-7">
-            {hasContact && <h3 className={heading}>Επικοινωνία</h3>}
-            <div className="mt-4">
-              {hasContact && (
-                <ul className="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:gap-x-8 sm:gap-y-3">
-                  {settings?.contactPhone && (
-                    <li>
-                      <a href={telHref(settings.contactPhone)} className={contactLink}>
-                        <PhoneIcon className={contactIcon} />
-                        <span className="tabular-nums">{settings.contactPhone}</span>
-                      </a>
-                    </li>
-                  )}
-                  {whatsapp && (
-                    <li>
-                      <a
-                        href={`https://wa.me/${normalizeWhatsappPhone(whatsapp)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={contactLink}
-                      >
-                        <WhatsAppIcon className={contactIcon} />
-                        <span>
-                          WhatsApp <span className="tabular-nums">{formatWhatsappPhoneLocal(whatsapp)}</span>
-                        </span>
-                      </a>
-                    </li>
-                  )}
-                  {settings?.contactEmail && (
-                    <li>
-                      <a href={`mailto:${settings.contactEmail}`} className={contactLink}>
-                        <MailIcon className={contactIcon} />
-                        <span className="break-all">{settings.contactEmail}</span>
-                      </a>
-                    </li>
-                  )}
-                  {settings?.contactAddress && (
-                    <li className="flex items-start gap-2.5 text-ink-muted">
-                      <MapPinIcon className={contactIcon} />
-                      <span>
-                        <span className="whitespace-pre-line">{settings.contactAddress}</span>
-                        {mapsUrl && (
-                          <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1 block text-xs underline underline-offset-2 transition-colors hover:text-ink"
-                          >
-                            Οδηγίες στον χάρτη
-                          </a>
-                        )}
-                      </span>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          </div>
-          <div className="lg:col-span-5">
-            <h3 className={heading}>Newsletter</h3>
-            <p className="mt-2 text-sm text-ink-muted">Εγγραφείτε για νέα προϊόντα και προσφορές.</p>
-            <FooterNewsletterForm className="mt-3 max-w-md" />
-            <p className="mt-2 text-[11px] text-ink-muted">
-              Με την εγγραφή αποδέχεστε την{" "}
-              <Link href="/aporrito" className="underline hover:text-ink">
-                Πολιτική Απορρήτου
-              </Link>
-              .
-            </p>
           </div>
         </div>
       </div>

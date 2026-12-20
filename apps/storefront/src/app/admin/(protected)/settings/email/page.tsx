@@ -69,13 +69,13 @@ export default async function AdminEmailSettingsPage() {
                     name: "newsletterSubject",
                     label: "Θέμα",
                     type: "text",
-                    placeholder: "Καλώς ήρθες στη λέσχη MAVRAKIS HOME",
+                    placeholder: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME",
                   },
                   {
                     name: "newsletterHeading",
                     label: "Τίτλος",
                     type: "text",
-                    placeholder: "Καλώς ήρθες στη λέσχη MAVRAKIS HOME",
+                    placeholder: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME",
                   },
                   {
                     name: "newsletterBody",
