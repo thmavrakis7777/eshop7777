@@ -74,6 +74,9 @@ export async function getAddressSuggestions(input: string, sessionToken: string)
       body: JSON.stringify({
         input,
         includedRegionCodes: ["gr"],
+        // Without these Google answers in English ("Heraklion, Greece").
+        languageCode: "el",
+        regionCode: "gr",
         sessionToken,
       }),
     });
@@ -135,7 +138,9 @@ export async function getPlaceDetails(placeId: string, sessionToken: string): Pr
 
   try {
     const res = await fetch(
-      `${PLACES_BASE}/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}`,
+      // languageCode: without it the street and town come back transliterated
+      // ("Leoforos Knosou", "Iraklio"), seen live 2026-12-20.
+      `${PLACES_BASE}/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}&languageCode=el&regionCode=gr`,
       {
         headers: {
           "X-Goog-Api-Key": apiKey,
