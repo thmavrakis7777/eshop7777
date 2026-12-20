@@ -1,6 +1,7 @@
 "use server";
 
 import { checkRateLimit, rateLimitKey } from "@/lib/auth/session";
+import { sql } from "@/lib/db/client";
 
 // Google Places API (New), called server-side only — the API key
 // (GOOGLE_PLACES_API_KEY) never reaches the browser, unlike the typical
@@ -19,6 +20,32 @@ import { checkRateLimit, rateLimitKey } from "@/lib/auth/session";
 
 const PLACES_BASE = "https://places.googleapis.com/v1/places";
 
+// The owner's "always free" guarantee (2026-12-20). Google gives 10,000
+// free calls a month per SKU (Autocomplete Requests; Place Details
+// Essentials, which an addressComponents-only field mask stays in). Its
+// per-day quotas for Places API (New) cannot be lowered on this account, so
+// the cap is enforced here, 1,000 under the free tier as a margin. The month
+// follows US Pacific time because that is when Google resets its counters.
+const MONTHLY_CAP = 9000;
+
+// Counts one call against this month's cap and says whether it may go
+// ahead. Fails CLOSED, unlike checkRateLimit: if the counter can't be
+// written the call is skipped, since an uncounted call could be a billed
+// one. The customer just types the address by hand, as with no key.
+async function reservePlacesCall(sku: "autocomplete" | "details"): Promise<boolean> {
+  try {
+    const rows = await sql<{ count: number }[]>`
+      INSERT INTO shop.places_monthly_usage (sku, month, count)
+      VALUES (${sku}, date_trunc('month', now() AT TIME ZONE 'America/Los_Angeles')::date, 1)
+      ON CONFLICT (sku, month) DO UPDATE SET count = shop.places_monthly_usage.count + 1
+      RETURNING count`;
+    const count = rows[0]?.count;
+    return typeof count === "number" && count <= MONTHLY_CAP;
+  } catch {
+    return false;
+  }
+}
+
 export type AddressSuggestion = {
   placeId: string;
   mainText: string;
@@ -34,6 +61,7 @@ export async function getAddressSuggestions(input: string, sessionToken: string)
   // burn through the quota for free. Generous limit: normal typing triggers
   // several calls per address.
   if (!(await checkRateLimit(await rateLimitKey("places-autocomplete"), 40, 60))) return [];
+  if (!(await reservePlacesCall("autocomplete"))) return [];
 
   try {
     const res = await fetch(`${PLACES_BASE}:autocomplete`, {
@@ -104,6 +132,7 @@ export async function getPlaceDetails(placeId: string, sessionToken: string): Pr
   if (!apiKey || !placeId) return null;
 
   if (!(await checkRateLimit(await rateLimitKey("places-details"), 20, 60))) return null;
+  if (!(await reservePlacesCall("details"))) return null;
 
   try {
     const res = await fetch(
