@@ -199,6 +199,9 @@ export function ProductEditor({
               <Field label="Ύψος (εκ.)" htmlFor="heightCm">
                 <input id="heightCm" name="heightCm" defaultValue={product.heightCm ?? ""} className={field} />
               </Field>
+              <Field label="Διάμετρος (εκ.)" htmlFor="diameterCm" hint="Για στρογγυλά προϊόντα (γλάστρες, γλαστροθήκες, σκεύη).">
+                <input id="diameterCm" name="diameterCm" defaultValue={product.diameterCm ?? ""} className={field} />
+              </Field>
               <Field label="Χώρα προέλευσης" htmlFor="originCountry" hint="Κωδικός 2 γραμμάτων, π.χ. gr, it.">
                 <input
                   id="originCountry"
@@ -786,7 +789,9 @@ function VariantForm({
       ? stepsToMetres(variant?.stockQuantity ?? 0, lengthStepCm).toLocaleString("el-GR", { maximumFractionDigits: 2 })
       : String(variant?.stockQuantity ?? 0)
   );
-  const [onOrder, setOnOrder] = useState(variant?.allowBackorder ?? false);
+  // Ticked unless the owner unticked it (0054): a product that runs out is
+  // «Κατόπιν παραγγελίας» by default, «Εξαντλήθηκε» only by choice.
+  const [onOrder, setOnOrder] = useState(variant?.allowBackorder ?? true);
   const [swatchHex, setSwatchHex] = useState<string | null>(
     variant ? variant.swatchHex : newDefaults?.hasColour ? PRESET_COLOURS[0].hex : null
   );
@@ -983,11 +988,11 @@ function VariantForm({
             className="mt-0.5 h-4 w-4 accent-ink"
           />
           <span>
-            Κατόπιν παραγγελίας
+            Κατόπιν παραγγελίας όταν τελειώσει
             <span className={`block ${hint}`}>
-              Όταν το απόθεμα φτάσει στο 0, ο πελάτης μπορεί να το παραγγείλει. Το παραγγέλνεις από τον
-              προμηθευτή και τον ενημερώνεις για τον χρόνο παράδοσης. Όσο υπάρχει απόθεμα, το όριο είναι το
-              απόθεμα.
+              Όταν το απόθεμα φτάσει στο 0, ο πελάτης μπορεί να το παραγγείλει με παράδοση σε 5-7 εργάσιμες
+              και πληρωμή μόνο με αντικαταβολή. Όσο υπάρχει απόθεμα, το όριο είναι το απόθεμα. Βγάλτε το τικ
+              σε προϊόν που δεν θα ξαναέρθει, για να δείχνει «Εξαντλήθηκε».
             </span>
           </span>
         </label>

@@ -32,6 +32,8 @@ function mapCheckoutError(err: unknown): string {
     switch (err.code) {
       case "insufficient_inventory":
         return "Ένα προϊόν στο καλάθι σας δεν είναι πλέον διαθέσιμο στην ποσότητα που ζητήσατε.";
+      case "on_order_payment":
+        return "Για προϊόντα κατόπιν παραγγελίας η πληρωμή γίνεται μόνο με αντικαταβολή. Επιλέξτε αντικαταβολή και ολοκληρώστε την παραγγελία.";
       case "empty_cart":
         return "Το καλάθι σας είναι άδειο.";
       case "missing_details":

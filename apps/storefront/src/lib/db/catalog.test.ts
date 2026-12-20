@@ -20,6 +20,7 @@ function row(overrides: Partial<{ createdAt: Date; isNewOverride: boolean }> = {
     material: null,
     weight_grams: null,
     length_cm: null,
+    diameter_cm: null,
     width_cm: null,
     height_cm: null,
     origin_country: null,

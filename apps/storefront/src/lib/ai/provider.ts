@@ -32,6 +32,7 @@ export type SeoGenerationInput = {
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
+  diameterCm: number | null;
   originCountry: string | null;
   // Free-text variant title — the only place color/size ever show up today
   // (no dedicated columns exist, confirmed against the schema).

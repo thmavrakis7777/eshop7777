@@ -4,7 +4,7 @@ import { sql, type Tx } from "@/lib/db/client";
 import { normalizePhone } from "@/lib/address-format";
 import { computeTotals } from "@/lib/cart-totals";
 import { isHeraklionAddress } from "@/lib/heraklion";
-import { isQuantityAvailable } from "@/lib/stock";
+import { isOnOrder, isQuantityAvailable, ON_ORDER_PAYMENT_METHOD } from "@/lib/stock";
 import { maxSteps, minSteps, stepPriceCents } from "@/lib/length";
 import {
   LOYALTY_REWARD_DEFAULT_EXPIRY_DAYS,
@@ -38,6 +38,7 @@ export type CheckoutErrorCode =
   | "empty_cart"
   | "missing_details"
   | "insufficient_inventory"
+  | "on_order_payment"
   | "already_completed"
   | "not_found";
 
@@ -260,6 +261,12 @@ export async function completeOrder(
            FOR UPDATE`;
       if (!row || !isQuantityAvailable(item.quantity, row.stock_quantity, row.allow_backorder)) {
         throw new CheckoutError(`Insufficient stock for ${item.sku ?? item.title}`, "insufficient_inventory");
+      }
+      // On-order units are paid only on delivery (lib/stock.ts). Read from
+      // the locked row, so a product that ran out while the customer was at
+      // checkout is caught here even though their page still offered more.
+      if (isOnOrder(row.stock_quantity, row.allow_backorder) && payment.code !== ON_ORDER_PAYMENT_METHOD) {
+        throw new CheckoutError("Payment method unavailable for on-order items", "on_order_payment");
       }
       const fromShelf = Math.min(item.quantity, Math.max(row.stock_quantity, 0));
       shelfUnits.set(item.variant_id, fromShelf);

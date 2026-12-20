@@ -99,6 +99,7 @@ function buildUserPrompt(input: SeoGenerationInput, fields: SeoField[]): string 
   if (input.variantTitle) facts.push(`Παραλλαγή: ${input.variantTitle}`);
   if (input.material) facts.push(`Υλικό: ${input.material}`);
   if (input.weightGrams) facts.push(`Βάρος: ${input.weightGrams}g`);
+  if (input.diameterCm) facts.push(`Διάμετρος: ${input.diameterCm} εκ.`);
   if (input.lengthCm || input.widthCm || input.heightCm) {
     facts.push(
       `Διαστάσεις: ${[input.lengthCm && `Μ${input.lengthCm}`, input.widthCm && `Π${input.widthCm}`, input.heightCm && `Υ${input.heightCm}`]

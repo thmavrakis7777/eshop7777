@@ -1,5 +1,5 @@
 import type { ProductCharacteristics as Characteristics } from "@/lib/types";
-import { formatDimensions, formatWeight } from "@/lib/format";
+import { formatCm, formatDimensions, formatWeight } from "@/lib/format";
 
 // Own labeled section (not folded into the existing delivery/returns/
 // payment metadata block) — a dedicated <h2> is what makes this real,
@@ -20,12 +20,20 @@ export function ProductCharacteristics({
 }) {
   if (!characteristics && !brand) return null;
 
-  const dimensions = characteristics ? formatDimensions(characteristics) : null;
+  // A round product (diameter set, 0053) is described by «Διάμετρος» and
+  // «Ύψος» on their own rows — a lone «Διαστάσεις: 19 εκ.» never says which
+  // measure it is. Every other product keeps the one Μ × Π × Υ line.
+  const diameter = characteristics?.diameterCm;
+  const dimensions = characteristics && diameter == null ? formatDimensions(characteristics) : null;
   const rows: Array<[string, string]> = [
     brand ? (["Μάρκα", brand] as [string, string]) : null,
     characteristics?.material ? (["Υλικό", characteristics.material] as [string, string]) : null,
     characteristics?.weightGrams != null
       ? (["Βάρος", formatWeight(characteristics.weightGrams)] as [string, string])
+      : null,
+    diameter != null ? (["Διάμετρος", formatCm(diameter)] as [string, string]) : null,
+    diameter != null && characteristics?.heightCm != null
+      ? (["Ύψος", formatCm(characteristics.heightCm)] as [string, string])
       : null,
     dimensions ? (["Διαστάσεις", dimensions] as [string, string]) : null,
     characteristics?.originCountry ? (["Χώρα προέλευσης", characteristics.originCountry] as [string, string]) : null,

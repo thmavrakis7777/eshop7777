@@ -10,6 +10,7 @@ import { getSiteSettings } from "@/lib/data/site-settings";
 import { resolveStockInquiryContact } from "@/lib/whatsapp";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import type { ShippingOption } from "@/lib/types";
+import { isOnOrder, ON_ORDER_PAYMENT_METHOD } from "@/lib/stock";
 
 export const metadata: Metadata = {
   title: "Ολοκλήρωση παραγγελίας",
@@ -33,12 +34,19 @@ export default async function CheckoutPage() {
   // the signed-in customer's address book (CHECKOUT_PREFILL_GOOGLE_SPEC.md
   // §2.1) — both reads never throw, and on failure the form just starts
   // empty, as it always did.
-  const [paymentProviders, siteSettings, cartAddresses, account] = await Promise.all([
+  const [activePaymentProviders, siteSettings, cartAddresses, account] = await Promise.all([
     getPaymentProviders(),
     getSiteSettings(),
     getCartAddressFields(cart.id),
     getCheckoutAccount(),
   ]);
+  // An on-order product in the cart (lib/stock.ts) is paid only on delivery:
+  // the other methods are not offered at all, and placing the order checks
+  // it again against the live stock (lib/db/checkout.ts).
+  const hasOnOrderItems = cart.items.some((i) => isOnOrder(i.stockQuantity, i.allowBackorder));
+  const paymentProviders = hasOnOrderItems
+    ? activePaymentProviders.filter((p) => p.id === ON_ORDER_PAYMENT_METHOD)
+    : activePaymentProviders;
   const stockInquiry = resolveStockInquiryContact(siteSettings);
   const prefill = buildCheckoutPrefill({
     cartEmail: cart.email,
@@ -84,6 +92,7 @@ export default async function CheckoutPage() {
       <CheckoutForm
         initialCart={cart}
         paymentProviders={paymentProviders}
+        onOrderPaymentNote={hasOnOrderItems}
         initialShippingOptions={initialShippingOptions}
         stockInquiry={stockInquiry}
         prefill={prefill}

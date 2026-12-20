@@ -227,6 +227,7 @@ export async function saveProductAction(productId: string, formData: FormData): 
       lengthCm: optionalNumber(formData.get("lengthCm")),
       widthCm: optionalNumber(formData.get("widthCm")),
       heightCm: optionalNumber(formData.get("heightCm")),
+      diameterCm: optionalNumber(formData.get("diameterCm")),
       originCountry: optionalText(formData.get("originCountry")),
       // Shipping is money the customer gets charged, so neither field is
       // trusted: the class is checked against the allowed set, and the cost is

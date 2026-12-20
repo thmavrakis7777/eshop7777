@@ -22,6 +22,7 @@ const INPUT: SeoGenerationInput = {
   lengthCm: null,
   widthCm: null,
   heightCm: null,
+  diameterCm: null,
   originCountry: null,
   variantTitle: null,
   priceCents: null,

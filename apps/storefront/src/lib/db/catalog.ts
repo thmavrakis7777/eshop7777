@@ -160,6 +160,7 @@ type ProductRow = {
   length_cm: number | null;
   width_cm: number | null;
   height_cm: number | null;
+  diameter_cm: number | null;
   origin_country: string | null;
   category_slug: string | null;
   category_no_courier: boolean | null;
@@ -179,6 +180,7 @@ function toCharacteristics(r: ProductRow): ProductCharacteristics | null {
     ...(r.length_cm != null ? { lengthCm: Number(r.length_cm) } : {}),
     ...(r.width_cm != null ? { widthCm: Number(r.width_cm) } : {}),
     ...(r.height_cm != null ? { heightCm: Number(r.height_cm) } : {}),
+    ...(r.diameter_cm != null ? { diameterCm: Number(r.diameter_cm) } : {}),
     ...(r.origin_country
       ? { originCountry: COUNTRY_NAMES_EL[r.origin_country.toLowerCase()] ?? r.origin_country }
       : {}),
@@ -264,7 +266,7 @@ export function toDomainProduct(r: ProductRow, newArrivalWindowDays: number): Pr
 // three variants is one row, not three — no client-side de-duplication.
 const productFields = sql`
   p.id, p.slug, p.title, p.description, p.created_at, p.is_new_override,
-  p.brand, p.material, p.weight_grams, p.length_cm, p.width_cm, p.height_cm, p.origin_country,
+  p.brand, p.material, p.weight_grams, p.length_cm, p.width_cm, p.height_cm, p.diameter_cm, p.origin_country,
   p.length_step_cm, p.length_min_cm, p.length_max_cm,
   c.slug AS category_slug, c.no_courier AS category_no_courier,
   (SELECT i.storage_path FROM shop.product_image i

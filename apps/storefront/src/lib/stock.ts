@@ -52,6 +52,16 @@ export function stockStateOf(variants: Array<{ inventoryQuantity: number; allowB
 
 export const ON_ORDER_LABEL = "Κατόπιν παραγγελίας";
 
-// One text for every on-order product (owner's choice): the supplier's time
-// isn't known up front, so the promise is to call, not a number of days.
-export const ON_ORDER_DELIVERY_TEXT = "Κατόπιν παραγγελίας — θα επικοινωνήσουμε μαζί σας για τον χρόνο παράδοσης";
+// One text for every on-order product: 5-7 εργάσιμες (owner, 2026-12-20; it
+// used to promise a call instead of a number of days). It replaces the usual
+// delivery time on the product page, cart, checkout and emails the moment the
+// stock reaches 0 — the product page is revalidated after every sale
+// (lib/actions/checkout.ts), so the switch needs no one to save anything.
+export const ON_ORDER_DELIVERY_TEXT = "Κατόπιν παραγγελίας — παράδοση σε 5-7 εργάσιμες";
+
+// An order holding an on-order unit is paid only on delivery (owner,
+// 2026-12-20): nothing is charged up front for stock the shop has yet to
+// receive. The checkout shows only this method, and placing the order
+// re-checks it (lib/db/checkout.ts).
+export const ON_ORDER_PAYMENT_METHOD = "cod";
+export const ON_ORDER_PAYMENT_NOTE = "Για προϊόντα κατόπιν παραγγελίας η πληρωμή γίνεται με αντικαταβολή.";

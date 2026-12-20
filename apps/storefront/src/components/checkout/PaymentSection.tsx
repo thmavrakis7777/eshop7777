@@ -1,5 +1,6 @@
 import { SectionHeading } from "@/components/checkout/SectionHeading";
 import type { PaymentProvider } from "@/lib/types";
+import { ON_ORDER_PAYMENT_NOTE } from "@/lib/stock";
 
 // Driven entirely by the admin-configurable provider list (Settings →
 // Πληρωμές) — name/description are DB-editable now, not a local label map.
@@ -9,14 +10,19 @@ export function PaymentSection({
   providers,
   selectedId,
   onSelect,
+  onOrderNote = false,
 }: {
   providers: PaymentProvider[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  // The cart holds an on-order product: only αντικαταβολή is listed, and
+  // this line says why (lib/stock.ts).
+  onOrderNote?: boolean;
 }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionHeading number={6} title="Πληρωμή" />
+      {onOrderNote && <p className="text-xs text-accent">{ON_ORDER_PAYMENT_NOTE}</p>}
       {providers.length === 0 ? (
         <p role="alert" className="text-sm text-danger">
           Δεν υπάρχει διαθέσιμος τρόπος πληρωμής αυτή τη στιγμή. Επικοινωνήστε μαζί μας.

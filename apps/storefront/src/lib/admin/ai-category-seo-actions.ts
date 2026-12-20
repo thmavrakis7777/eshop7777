@@ -80,6 +80,7 @@ async function buildInput(categoryId: string, adminNotes: string | undefined) {
       lengthCm: null,
       widthCm: null,
       heightCm: null,
+      diameterCm: null,
       originCountry: null,
       variantTitle: null,
       priceCents: null,

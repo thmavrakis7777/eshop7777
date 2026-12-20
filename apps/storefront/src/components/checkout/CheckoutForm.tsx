@@ -94,6 +94,7 @@ function validateInvoiceFields(f: InvoiceFormFields): InvoiceFormErrors {
 export function CheckoutForm({
   initialCart,
   paymentProviders,
+  onOrderPaymentNote = false,
   initialShippingOptions,
   stockInquiry,
   prefill,
@@ -103,6 +104,9 @@ export function CheckoutForm({
 }: {
   initialCart: Cart;
   paymentProviders: PaymentProvider[];
+  // The cart holds an on-order product, so only αντικαταβολή is offered
+  // (checkout/page.tsx) and the payment section says why.
+  onOrderPaymentNote?: boolean;
   // Resolved server-side (checkout/page.tsx) when the cart already has a
   // saved address — a refresh or a return visit to checkout should not make
   // the shipping section forget an address that's already on the cart.
@@ -841,7 +845,12 @@ export function CheckoutForm({
             afmLookupLoading={afmLookupLoading}
             registryMatch={registryMatch?.afm === invoiceFields.afm.trim() ? registryMatch : null}
           />
-        <PaymentSection providers={paymentProviders} selectedId={selectedPaymentId} onSelect={setSelectedPaymentId} />
+        <PaymentSection
+          providers={paymentProviders}
+          selectedId={selectedPaymentId}
+          onSelect={setSelectedPaymentId}
+          onOrderNote={onOrderPaymentNote}
+        />
 
         <OrderNoteField value={orderNote} onChange={setOrderNote} />
 

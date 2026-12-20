@@ -224,6 +224,7 @@ export type AdminProductDetail = {
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
+  diameterCm: number | null;
   originCountry: string | null;
   shippingClass: "standard" | "heavy" | "large" | "custom";
   shippingCostCents: number | null;
@@ -325,6 +326,7 @@ export async function getProductForEdit(id: string): Promise<AdminProductDetail 
     lengthCm: r.length_cm != null ? Number(r.length_cm) : null,
     widthCm: r.width_cm != null ? Number(r.width_cm) : null,
     heightCm: r.height_cm != null ? Number(r.height_cm) : null,
+    diameterCm: r.diameter_cm != null ? Number(r.diameter_cm) : null,
     originCountry: (r.origin_country as string) ?? null,
     shippingClass: ((r.shipping_class as string) ?? "standard") as AdminProductDetail["shippingClass"],
     shippingCostCents: (r.shipping_cost_cents as number) ?? null,
@@ -480,6 +482,7 @@ export type ProductInput = {
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
+  diameterCm: number | null;
   originCountry: string | null;
   shippingClass: "standard" | "heavy" | "large" | "custom";
   shippingCostCents: number | null;
@@ -521,7 +524,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<vo
         category_id = ${input.categoryId}, is_active = ${input.isActive},
         is_new_override = ${input.isNewOverride}, is_best_seller = ${input.isBestSeller}, internal_code = ${input.internalCode}, brand = ${input.brand}, material = ${input.material},
         weight_grams = ${input.weightGrams}, length_cm = ${input.lengthCm},
-        width_cm = ${input.widthCm}, height_cm = ${input.heightCm},
+        width_cm = ${input.widthCm}, height_cm = ${input.heightCm}, diameter_cm = ${input.diameterCm},
         origin_country = ${input.originCountry}, badge_label = ${input.badgeLabel},
         badge_tone = ${input.badgeTone}, warranty_text = ${input.warrantyText},
         downloads_url = ${input.downloadsUrl}, hide_from_search = ${input.hideFromSearch},

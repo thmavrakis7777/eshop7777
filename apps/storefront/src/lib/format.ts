@@ -37,6 +37,11 @@ export function formatWeight(grams: number): string {
 // only whichever of length/width/height are actually populated, joined in
 // a fixed order — a product with just a height still shows something
 // instead of nothing.
+/** One measurement, e.g. «18 εκ.» — the Διάμετρος / Ύψος rows of a round product. */
+export function formatCm(cm: number): string {
+  return `${cm} εκ.`;
+}
+
 export function formatDimensions(d: { lengthCm?: number; widthCm?: number; heightCm?: number }): string | null {
   const parts = [d.lengthCm, d.widthCm, d.heightCm].filter((n): n is number => n != null);
   if (parts.length === 0) return null;

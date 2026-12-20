@@ -78,6 +78,9 @@ export type ProductCharacteristics = {
   lengthCm?: number;
   widthCm?: number;
   heightCm?: number;
+  // Round products (0053): shown as its own «Διάμετρος» row, with «Ύψος»
+  // beside it, instead of the one «Διαστάσεις» line.
+  diameterCm?: number;
   originCountry?: string;
 };
 

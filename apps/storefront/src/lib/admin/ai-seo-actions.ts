@@ -62,6 +62,7 @@ async function buildInput(productId: string, adminNotes: string | undefined) {
       lengthCm: product.lengthCm,
       widthCm: product.widthCm,
       heightCm: product.heightCm,
+      diameterCm: product.diameterCm,
       originCountry: product.originCountry,
       variantTitle: product.variants.length > 1 ? (primaryVariant?.title ?? null) : null,
       priceCents: primaryVariant?.priceCents ?? null,
