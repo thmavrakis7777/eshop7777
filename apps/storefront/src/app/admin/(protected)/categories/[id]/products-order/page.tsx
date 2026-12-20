@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getCategoryForOrdering } from "@/lib/admin/taxonomy";
 import { getProductsByCategorySlug } from "@/lib/db/catalog";
+import { resetCategoryProductOrderAction, saveCategoryProductOrderAction } from "@/lib/admin/taxonomy-actions";
 import { formatPrice } from "@/lib/format";
 import { CategoryProductOrder, type OrderableProduct } from "@/components/admin/CategoryProductOrder";
 import { EmptyState, PageHeader } from "@/components/admin/ui/primitives";
@@ -101,7 +102,8 @@ export default async function CategoryProductOrderPage({ params }: { params: Pro
         // the editor's local state to what's now stored.
         <CategoryProductOrder
           key={category.placedProductIds.join(",")}
-          categoryId={category.id}
+          saveAction={saveCategoryProductOrderAction.bind(null, category.id)}
+          resetAction={resetCategoryProductOrderAction.bind(null, category.id)}
           products={ordered}
           hasSavedOrder={hasSavedOrder}
         />

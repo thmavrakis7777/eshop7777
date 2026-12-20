@@ -29,11 +29,12 @@ const DEST_LABELS: Record<NavDestinationType, string> = {
   product: "Προϊόν",
   new_arrivals: "Νέες αφίξεις",
   sale: "Προσφορές",
+  best_sellers: "Best sellers",
   custom: "Άλλη διεύθυνση",
 };
 
 /** These resolve to fixed routes, so they take no destination value. */
-const VALUELESS: NavDestinationType[] = ["new_arrivals", "sale"];
+const VALUELESS: NavDestinationType[] = ["new_arrivals", "sale", "best_sellers"];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 

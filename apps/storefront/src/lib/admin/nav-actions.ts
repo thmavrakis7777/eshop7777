@@ -26,11 +26,12 @@ const DESTINATION_TYPES: NavDestinationType[] = [
   "product",
   "new_arrivals",
   "sale",
+  "best_sellers",
   "custom",
 ];
 
 /** Fixed-route kinds carry no value; the rest require one. */
-const VALUELESS: NavDestinationType[] = ["new_arrivals", "sale"];
+const VALUELESS: NavDestinationType[] = ["new_arrivals", "sale", "best_sellers"];
 
 const text = (v: FormDataEntryValue | null): string | null => {
   const s = String(v ?? "").trim();

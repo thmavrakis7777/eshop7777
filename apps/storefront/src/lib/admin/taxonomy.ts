@@ -519,6 +519,29 @@ export async function resetCategoryProductOrder(categoryId: string): Promise<voi
   await sql`DELETE FROM shop.category_product_position WHERE category_id = ${categoryId}`;
 }
 
+/**
+ * The Best sellers' order (Admin → «Σειρά Best Sellers»): the given ids get
+ * positions 0, 1, 2… and every other product loses its position, so a
+ * product unticked since leaves no stale place behind. Only ticked products
+ * are placed — a direct call can't give an unticked product a position.
+ */
+export async function saveBestSellerOrder(productIds: string[]): Promise<void> {
+  await transaction(async (tx) => {
+    await tx`UPDATE shop.product SET best_seller_position = NULL WHERE best_seller_position IS NOT NULL`;
+    if (productIds.length === 0) return;
+    await tx`
+      UPDATE shop.product p
+         SET best_seller_position = ids.ord::int - 1
+        FROM unnest(${productIds}::uuid[]) WITH ORDINALITY AS ids(product_id, ord)
+       WHERE p.id = ids.product_id AND p.is_best_seller`;
+  });
+}
+
+/** Back to the automatic order (A→Z, sold-out last). */
+export async function resetBestSellerOrder(): Promise<void> {
+  await sql`UPDATE shop.product SET best_seller_position = NULL WHERE best_seller_position IS NOT NULL`;
+}
+
 // ---------------------------------------------------------------------------
 // Collections
 // ---------------------------------------------------------------------------

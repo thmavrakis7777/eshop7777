@@ -9,7 +9,9 @@ import {
   deleteCollection,
   listStockMovements,
   moveCategory,
+  resetBestSellerOrder,
   resetCategoryProductOrder,
+  saveBestSellerOrder,
   saveCategory,
   saveCategoryProductOrder,
   saveCategoryMegaMenuPromo,
@@ -239,6 +241,44 @@ export async function saveCategoryProductOrderAction(
   revalidatePath("/admin/categories");
   revalidateStorefront();
   return { ok: true, message: "Η σειρά αποθηκεύτηκε." };
+}
+
+export async function saveBestSellerOrderAction(productIds: string[]): Promise<ActionResult> {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch {
+    return { ok: false, error: "Η συνεδρία σου έληξε. Συνδέσου ξανά." };
+  }
+  const parsed = z.array(z.guid()).max(2000).safeParse(productIds);
+  if (!parsed.success) return { ok: false, error: "Κάτι πήγε στραβά. Δοκίμασε ξανά." };
+  try {
+    await saveBestSellerOrder([...new Set(parsed.data)]);
+    await auditLog(admin.id, "best_sellers.order", "product", undefined, { productCount: parsed.data.length });
+  } catch (err) {
+    return { ok: false, error: mapError(err) };
+  }
+  revalidatePath("/admin/best-sellers");
+  revalidateStorefront();
+  return { ok: true, message: "Η σειρά αποθηκεύτηκε." };
+}
+
+export async function resetBestSellerOrderAction(): Promise<ActionResult> {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch {
+    return { ok: false, error: "Η συνεδρία σου έληξε. Συνδέσου ξανά." };
+  }
+  try {
+    await resetBestSellerOrder();
+    await auditLog(admin.id, "best_sellers.order_reset", "product");
+  } catch (err) {
+    return { ok: false, error: mapError(err) };
+  }
+  revalidatePath("/admin/best-sellers");
+  revalidateStorefront();
+  return { ok: true, message: "Επανήλθε η αυτόματη σειρά." };
 }
 
 export async function resetCategoryProductOrderAction(categoryId: string): Promise<ActionResult> {

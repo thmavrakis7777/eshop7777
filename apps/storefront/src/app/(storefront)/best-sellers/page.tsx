@@ -25,12 +25,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function BestSellersPage({ searchParams }: Props) {
   const { sort: sortParam, page: pageParam } = await searchParams;
-  // Unlike category/New Arrivals pages, an unsorted visit here defaults to
-  // alphabetical order (not "newest") — this is the owner's hand-picked
-  // list (the product editor's «Best sellers» checkbox), not a recency feed,
-  // so it shouldn't default to looking like a duplicate of /nea-afiksi.
-  // Still fully re-sortable via the same control.
-  const sort = sortParam ? parseSort(sortParam) : "title-asc";
+  // The default ("newest", labelled «Προεπιλογή») is the owner's order from
+  // Admin → «Σειρά Best Sellers», not newest-first — see
+  // getBestSellerProductsPaged. Still fully re-sortable via the same control.
+  const sort = parseSort(sortParam);
   const page = parsePage(pageParam);
 
   const { products, count } = await getBestSellerProductsPaged({

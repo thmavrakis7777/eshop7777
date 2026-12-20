@@ -21,6 +21,7 @@ export type NavDestinationType =
   | "product"
   | "new_arrivals"
   | "sale"
+  | "best_sellers"
   | "custom";
 
 export type NavItem = {
@@ -54,6 +55,8 @@ export function resolveNavHref(type: NavDestinationType, value: string | null): 
       return "/nea-afiksi";
     case "sale":
       return "/prosfores";
+    case "best_sellers":
+      return "/best-sellers";
     case "custom":
       return value ?? "/";
   }

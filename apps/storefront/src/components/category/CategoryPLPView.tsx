@@ -187,11 +187,13 @@ export async function CategoryPLPView({
           <div className="flex items-center gap-3">
             {facets && filters && <CategoryFilterDrawer facets={facets} filters={filters} categoryFilter={categoryFilter} />}
             {sortable && (
-              // Category pages default to the owner's manual order (then newest
-              // first), so "Νεότερα πρώτα" would mislabel it there.
+              // Category pages and /best-sellers default to the owner's manual
+              // order, so "Νεότερα πρώτα" would mislabel it there.
               <SortControl
                 current={sort}
-                defaultLabel={source.type === "category" ? "Προεπιλογή" : undefined}
+                defaultLabel={
+                  source.type === "category" || source.type === "best-sellers" ? "Προεπιλογή" : undefined
+                }
                 categoryListing={source.type === "category"}
               />
             )}

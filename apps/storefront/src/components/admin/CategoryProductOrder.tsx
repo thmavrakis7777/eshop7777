@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -20,10 +20,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  resetCategoryProductOrderAction,
-  saveCategoryProductOrderAction,
-} from "@/lib/admin/taxonomy-actions";
+import type { ActionResult } from "@/lib/admin/catalog-actions";
 import { buttonStyles } from "@/components/admin/ui/primitives";
 
 export type OrderableProduct = {
@@ -47,15 +44,22 @@ export type OrderableProduct = {
  * of each row still scrolls the page normally on a touch screen.
  */
 export function CategoryProductOrder({
-  categoryId,
   products,
   hasSavedOrder,
+  saveAction,
+  resetAction,
+  automaticOrder = "νεότερα πρώτα",
 }: {
-  categoryId: string;
   products: OrderableProduct[];
   hasSavedOrder: boolean;
+  /** Server Action, already bound to what is being ordered (a category, the Best sellers). */
+  saveAction: (productIds: string[]) => Promise<ActionResult>;
+  resetAction: () => Promise<ActionResult>;
+  /** How the storefront orders products with no saved place, for the help text. */
+  automaticOrder?: string;
 }) {
   const router = useRouter();
+  const dndId = useId();
   const [items, setItems] = useState(products);
   const [pending, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -132,8 +136,8 @@ export function CategoryProductOrder({
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="max-w-2xl text-sm text-ink-muted">
           {hasSavedOrder
-            ? "Ισχύει χειροκίνητη σειρά. Προϊόντα που θα προστεθούν αργότερα εμφανίζονται μετά από αυτά, νεότερα πρώτα."
-            : "Ισχύει η αυτόματη σειρά (νεότερα πρώτα). Σύρε ή χρησιμοποίησε τα βέλη και πάτησε «Αποθήκευση»."}{" "}
+            ? `Ισχύει χειροκίνητη σειρά. Προϊόντα που θα προστεθούν αργότερα εμφανίζονται μετά από αυτά, ${automaticOrder}.`
+            : `Ισχύει η αυτόματη σειρά (${automaticOrder}). Σύρε ή χρησιμοποίησε τα βέλη και πάτησε «Αποθήκευση».`}{" "}
           Τα εξαντλημένα εμφανίζονται στο κατάστημα στο τέλος, μέχρι να ξαναμπούν σε απόθεμα.
         </p>
         {hasSavedOrder && !confirmReset && (
@@ -153,7 +157,7 @@ export function CategoryProductOrder({
               type="button"
               className={buttonStyles.danger}
               disabled={pending}
-              onClick={() => run(() => resetCategoryProductOrderAction(categoryId))}
+              onClick={() => run(() => resetAction())}
             >
               Επαναφορά
             </button>
@@ -165,6 +169,9 @@ export function CategoryProductOrder({
       </div>
 
       <DndContext
+        // A stable id: dnd-kit's own counter differs between server and
+        // client render, which was a hydration mismatch on aria-describedby.
+        id={dndId}
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragEnd={onDragEnd}
@@ -217,7 +224,7 @@ export function CategoryProductOrder({
             type="button"
             className={buttonStyles.primary}
             disabled={pending || (!dirty && hasSavedOrder)}
-            onClick={() => run(() => saveCategoryProductOrderAction(categoryId, items.map((p) => p.id)))}
+            onClick={() => run(() => saveAction(items.map((p) => p.id)))}
           >
             {pending ? "Αποθήκευση…" : "Αποθήκευση σειράς"}
           </button>

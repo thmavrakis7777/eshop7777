@@ -921,8 +921,8 @@ function ProductSourceFields({
 
       {sourceType === "best_sellers" && !forShowcase && (
         <p className="mt-3 text-xs text-ink-muted">
-          Τα προϊόντα τα επιλέγεις από τον επεξεργαστή κάθε προϊόντος, με το «Best sellers» στην Κατάσταση. Ίδια
-          λίστα με τη σελίδα /best-sellers.
+          Τα προϊόντα τα επιλέγεις από τον επεξεργαστή κάθε προϊόντος, με το «Best sellers» στην Κατάσταση, και τη
+          σειρά τους από τη «Σειρά Best Sellers». Ίδια λίστα με τη σελίδα /best-sellers.
         </p>
       )}
 

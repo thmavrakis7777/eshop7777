@@ -781,22 +781,34 @@ export async function getNewArrivalsPaged(
   };
 }
 
+// The Best sellers' default order («Προεπιλογή», ?sort=newest): sold-out
+// last, as on category pages, then the owner's order from Admin → «Σειρά
+// Best Sellers» (shop.product.best_seller_position), then any ticked product
+// not yet placed A→Z — which is exactly the old order before any is placed.
+const SOLD_OUT_LAST_BEST_SELLER_POSITION = sql`
+  ORDER BY NOT EXISTS (
+    SELECT 1 FROM shop.product_variant v
+     WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
+  ), p.best_seller_position ASC NULLS LAST, p.title COLLATE "el-GR-x-icu"`;
+
 /**
  * "Best sellers": the products the owner ticked in the product editor
  * (shop.product.is_best_seller). Feeds /best-sellers and the homepage's
  * "best_sellers" rail and showcase source, so all three always agree.
+ * The default sort ("newest", shown as «Προεπιλογή») is the owner's order;
+ * a title/price sort the shopper picks is honored exactly as chosen.
  */
 export async function getBestSellerProductsPaged(
   opts: { sort?: ProductSort; limit?: number; offset?: number } = {}
 ): Promise<{ products: Product[]; count: number }> {
-  const { sort = "title-asc", limit = 24, offset = 0 } = opts;
+  const { sort = "newest", limit = 24, offset = 0 } = opts;
 
   const rows = (await sql`
     SELECT ${productFields}, COUNT(*) OVER () AS total_count
       FROM shop.product p
       LEFT JOIN shop.category c ON c.id = p.category_id
      WHERE p.is_active AND p.is_best_seller
-     ${orderBy(sort)}
+     ${sort === "newest" ? SOLD_OUT_LAST_BEST_SELLER_POSITION : orderBy(sort)}
      LIMIT ${limit} OFFSET ${offset}
   `) as unknown as Array<ProductRow & { total_count: string }>;
 
@@ -826,7 +838,12 @@ export async function getBestSellersFilledProducts(
      ORDER BY NOT EXISTS (
        SELECT 1 FROM shop.product_variant v
         WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
-     ), p.is_best_seller DESC, p.created_at DESC
+     ), p.is_best_seller DESC,
+        -- Among the ticked ones the owner's order; the fill (unticked) has
+        -- no position that counts, so it stays newest first.
+        CASE WHEN p.is_best_seller THEN p.best_seller_position END ASC NULLS LAST,
+        CASE WHEN p.is_best_seller THEN p.title END COLLATE "el-GR-x-icu",
+        p.created_at DESC
      LIMIT ${limit}
   `) as unknown as Array<ProductRow & { best_seller_count: string }>;
 

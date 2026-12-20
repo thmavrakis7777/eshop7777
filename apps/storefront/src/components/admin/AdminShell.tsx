@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
     title: "Κατάλογος",
     items: [
       { label: "Προϊόντα", href: "/admin/products" },
+      { label: "Σειρά Best Sellers", href: "/admin/best-sellers" },
       { label: "Κατηγορίες", href: "/admin/categories" },
       { label: "Συλλογές", href: "/admin/collections" },
       { label: "Απόθεμα", href: "/admin/inventory" },
