@@ -7,6 +7,7 @@ import {
   getSalesFunnel,
 } from "@/lib/admin/dashboard";
 import { SalesFunnelCard } from "@/components/admin/SalesFunnelCard";
+import { getPlacesUsage } from "@/lib/places-usage";
 import {
   Card,
   EmptyState,
@@ -33,12 +34,13 @@ export default async function AdminDashboard({
   const funnelDays = periodos === "90" ? 90 : 30;
   // Independent queries in parallel — the metrics block is itself a single
   // statement, the sales funnel three small ones.
-  const [metrics, recentOrders, bestSellers, lowStock, funnel] = await Promise.all([
+  const [metrics, recentOrders, bestSellers, lowStock, funnel, placesUsage] = await Promise.all([
     getDashboardMetrics(),
     getRecentOrders(8),
     getBestSellers(5),
     getLowStockItems(6),
     getSalesFunnel(funnelDays),
+    getPlacesUsage(),
   ]);
 
   return (
@@ -85,7 +87,7 @@ export default async function AdminDashboard({
         />
       </div>
 
-      <SalesFunnelCard funnel={funnel} />
+      <SalesFunnelCard funnel={funnel} placesUsage={placesUsage} />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <section className="min-w-0 lg:col-span-2">

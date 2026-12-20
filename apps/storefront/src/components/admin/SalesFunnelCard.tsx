@@ -2,13 +2,57 @@ import Link from "next/link";
 import type { SalesFunnel } from "@/lib/admin/dashboard";
 import { Card, SectionTitle } from "@/components/admin/ui/primitives";
 import { trafficSourceLabel } from "@/lib/traffic-source";
+import type { PlacesUsage } from "@/lib/places-usage";
+
+/**
+ * This month's Google address-suggestion calls against our own cap
+ * (lib/places-usage.ts). At the cap suggestions pause until the 1st and the
+ * customer types the address, so the owner is never billed.
+ */
+function PlacesUsageCard({ usage }: { usage: PlacesUsage }) {
+  const rows = [
+    { label: "Αναζητήσεις διεύθυνσης", value: usage.autocomplete },
+    { label: "Διευθύνσεις που διάλεξαν", value: usage.details },
+  ];
+  const full = rows.some((r) => r.value >= usage.cap);
+  const n = (v: number) => v.toLocaleString("el-GR");
+  return (
+    <Card>
+      <div className="text-xs font-semibold uppercase text-ink-muted">Προτάσεις διεύθυνσης Google · μήνας</div>
+      <ul className="mt-3 flex flex-col gap-3">
+        {rows.map((r) => (
+          <li key={r.label}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 text-ink">{r.label}</span>
+              <span className="shrink-0 tabular-nums text-ink">
+                <span className="font-semibold">{n(r.value)}</span>
+                <span className="text-xs text-ink-muted"> / {n(usage.cap)}</span>
+              </span>
+            </div>
+            <div className="mt-1 h-2 rounded-full bg-surface">
+              <div
+                className={`h-2 rounded-full ${r.value >= usage.cap ? "bg-danger" : "bg-accent"}`}
+                style={{ width: `${Math.min(r.value / usage.cap, 1) * 100}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-ink-muted">
+        {full
+          ? "Έφτασε το όριο: οι προτάσεις σταμάτησαν ως την 1η του μήνα και οι πελάτες γράφουν τη διεύθυνση μόνοι τους. Χωρίς χρέωση."
+          : "Δωρεάν έως το όριο. Αν φτάσει, οι προτάσεις σταματούν ως την 1η του μήνα, χωρίς χρέωση."}
+      </p>
+    </Card>
+  );
+}
 
 /**
  * «Πορεία πωλήσεων» on the dashboard (see getSalesFunnel). Plain bars and
  * numbers: with a few dozen carts a month, the counts matter more than the
  * percentages, so both are shown.
  */
-export function SalesFunnelCard({ funnel }: { funnel: SalesFunnel }) {
+export function SalesFunnelCard({ funnel, placesUsage }: { funnel: SalesFunnel; placesUsage: PlacesUsage }) {
   const steps = [
     { label: "Έβαλαν προϊόν στο καλάθι", value: funnel.withItems },
     { label: "Ξεκίνησαν το checkout (έδωσαν email)", value: funnel.withEmail },
@@ -97,6 +141,7 @@ export function SalesFunnelCard({ funnel }: { funnel: SalesFunnel }) {
               </ul>
             )}
           </Card>
+          <PlacesUsageCard usage={placesUsage} />
         </div>
       </div>
     </section>
