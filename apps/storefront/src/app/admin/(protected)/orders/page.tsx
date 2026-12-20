@@ -99,6 +99,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                   <StatusBadge value={o.status} kind="order" />
                   <StatusBadge value={o.paymentStatus} kind="payment" />
+                  {o.noPickup && <span className="inline-flex items-center rounded-sm bg-danger/10 px-1.5 py-0.5 text-xs font-medium text-danger">Δεν παραλαμβάνει</span>}
                   <span>{formatDateTime(o.createdAt)}</span>
                 </div>
               </MobileRow>
@@ -118,6 +119,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                   <Td>
                     <div className="text-ink">{o.customerName || "—"}</div>
                     <div className="text-xs text-ink-muted">{o.email}</div>
+                    {o.noPickup && <div className="mt-1"><span className="inline-flex items-center rounded-sm bg-danger/10 px-1.5 py-0.5 text-xs font-medium text-danger">Δεν παραλαμβάνει</span></div>}
                   </Td>
                   <Td className="whitespace-nowrap text-ink-muted">{formatDateTime(o.createdAt)}</Td>
                   <Td><StatusBadge value={o.status} kind="order" /></Td>

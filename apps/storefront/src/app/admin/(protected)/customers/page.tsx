@@ -97,6 +97,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                   {c.hasAccount ? <Badge tone="info">Λογαριασμός</Badge> : <Badge>Επισκέπτης</Badge>}
+                  {c.noPickupAt && <Badge tone="danger">Δεν παραλαμβάνει</Badge>}
                   {!c.isActive && <Badge tone="danger">Ανενεργός</Badge>}
                   {c.marketingConsent && <Badge tone="success">Marketing</Badge>}
                   <span>
@@ -128,6 +129,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       {c.hasAccount ? <Badge tone="info">Λογαριασμός</Badge> : <Badge>Επισκέπτης</Badge>}
+                      {c.noPickupAt && <Badge tone="danger">Δεν παραλαμβάνει</Badge>}
                       {!c.isActive && <Badge tone="danger">Ανενεργός</Badge>}
                       {c.marketingConsent && <Badge tone="success">Marketing</Badge>}
                     </div>

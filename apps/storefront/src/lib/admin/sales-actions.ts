@@ -26,7 +26,7 @@ import {
   sendReadyNotificationEmail,
   sendShipmentNotificationEmail,
 } from "@/lib/email/send";
-import { setCustomerActive, withdrawMarketingConsent } from "@/lib/admin/customers";
+import { deleteCustomer, setCustomerActive, setCustomerNoPickup, withdrawMarketingConsent } from "@/lib/admin/customers";
 import { DiscountError, deleteDiscount, getDiscountUsage, saveDiscount, type DiscountUsage } from "@/lib/admin/discounts";
 import type { ActionResult } from "@/lib/admin/catalog-actions";
 import { scheduleRestockNotifications } from "@/lib/stock-notifications";
@@ -413,6 +413,65 @@ export async function withdrawConsentAction(customerId: string): Promise<ActionR
   revalidatePath(`/admin/customers/${customerId}`);
   revalidatePath("/admin/customers");
   return { ok: true, message: "Η συγκατάθεση marketing αποσύρθηκε." };
+}
+
+/** «Δεν παραλαμβάνει» on/off (0055), with an optional note. */
+export async function setCustomerNoPickupAction(
+  customerId: string,
+  marked: boolean,
+  note: string | null
+): Promise<ActionResult> {
+  let user;
+  try {
+    user = await admin();
+  } catch {
+    return { ok: false, error: "Η συνεδρία σου έληξε. Συνδέσου ξανά." };
+  }
+  const cleanNote = marked ? (note ?? "").trim().slice(0, 500) || null : null;
+  try {
+    await setCustomerNoPickup(customerId, marked, cleanNote);
+    await auditLog(
+      user.id,
+      marked ? "customer.no_pickup.mark" : "customer.no_pickup.clear",
+      "customer",
+      customerId,
+      cleanNote ? { note: cleanNote } : undefined
+    );
+  } catch (err) {
+    return { ok: false, error: mapError(err) };
+  }
+  revalidatePath("/admin/customers");
+  revalidatePath(`/admin/customers/${customerId}`);
+  revalidatePath("/admin/orders");
+  return {
+    ok: true,
+    message: marked ? "Σημειώθηκε: δεν παραλαμβάνει." : "Η σήμανση «δεν παραλαμβάνει» αφαιρέθηκε.",
+  };
+}
+
+/**
+ * Owner-only, irreversible. Orders stay (they keep their own contact copy);
+ * account, sessions, saved addresses and wishlist are removed with the row.
+ */
+export async function deleteCustomerAction(customerId: string): Promise<ActionResult> {
+  let user;
+  try {
+    user = await requireOwner();
+  } catch (err) {
+    if (err instanceof Error && err.message === "Insufficient permissions") {
+      return { ok: false, error: "Μόνο ο ιδιοκτήτης μπορεί να διαγράψει πελάτη." };
+    }
+    return { ok: false, error: "Η συνεδρία σου έληξε. Συνδέσου ξανά." };
+  }
+  try {
+    const deleted = await deleteCustomer(customerId);
+    if (!deleted) return { ok: false, error: "Ο πελάτης δεν βρέθηκε." };
+    await auditLog(user.id, "customer.delete", "customer", customerId, { email: deleted.email });
+  } catch (err) {
+    return { ok: false, error: mapError(err) };
+  }
+  revalidatePath("/admin/customers");
+  return { ok: true, message: "Ο πελάτης διαγράφηκε." };
 }
 
 // ---------------------------------------------------------------------------

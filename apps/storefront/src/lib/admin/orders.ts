@@ -22,6 +22,19 @@ export class OrderError extends Error {
   }
 }
 
+// A customer marked «Δεν παραλαμβάνει» (0055) who matches order o: the
+// linked customer row, the same email, or the same mobile (last 10 digits,
+// so +30 / spaces / dashes don't matter). Matching on mobile too catches a
+// repeat customer who ordered as a guest with a different email.
+const NO_PICKUP_MATCH = sql`
+  nc.no_pickup_at IS NOT NULL AND (
+    nc.id = o.customer_id
+    OR lower(nc.email) = lower(o.email)
+    OR (length(regexp_replace(COALESCE(o.phone, ''), '\\D', '', 'g')) >= 10
+        AND right(regexp_replace(o.phone, '\\D', '', 'g'), 10) IN (
+          right(regexp_replace(COALESCE(nc.phone, ''), '\\D', '', 'g'), 10),
+          right(regexp_replace(COALESCE(nc.order_phone, ''), '\\D', '', 'g'), 10))))`;
+
 export type AdminOrderRow = {
   id: string;
   orderNumber: number;
@@ -33,6 +46,8 @@ export type AdminOrderRow = {
   totalCents: number;
   itemCount: number;
   createdAt: string;
+  /** The customer is marked «Δεν παραλαμβάνει» (NO_PICKUP_MATCH). */
+  noPickup: boolean;
 };
 
 export type OrderFilters = {
@@ -62,6 +77,7 @@ export async function listOrders(filters: OrderFilters = {}): Promise<{
            COALESCE(o.shipping_address->>'first_name', '') || ' ' ||
            COALESCE(o.shipping_address->>'last_name', '') AS customer_name,
            (SELECT COALESCE(SUM(i.quantity), 0) FROM shop.order_item i WHERE i.order_id = o.id)::int AS item_count,
+           EXISTS (SELECT 1 FROM shop.customer nc WHERE ${NO_PICKUP_MATCH}) AS no_pickup,
            COUNT(*) OVER () AS total_count
       FROM shop.orders o
      WHERE TRUE
@@ -81,7 +97,7 @@ export async function listOrders(filters: OrderFilters = {}): Promise<{
     id: string; order_number: number; email: string; status: OrderStatus;
     payment_status: PaymentStatus; fulfillment_status: FulfillmentStatus;
     total_cents: number; created_at: Date; customer_name: string;
-    item_count: number; total_count: string;
+    item_count: number; total_count: string; no_pickup: boolean;
   }>;
 
   return {
@@ -96,6 +112,7 @@ export async function listOrders(filters: OrderFilters = {}): Promise<{
       totalCents: r.total_cents,
       itemCount: r.item_count,
       createdAt: new Date(r.created_at).toISOString(),
+      noPickup: r.no_pickup,
     })),
     total: rows.length > 0 ? Number(rows[0].total_count) : 0,
     page,
@@ -135,6 +152,8 @@ export type AdminOrderDetail = {
   customerNote: string | null;
   /** Where the visit came from (lib/traffic-source.ts); null before 2026-12-18 or when unknown. */
   source: string | null;
+  /** A matching customer marked «Δεν παραλαμβάνει» (0055), if any. */
+  noPickupCustomer: { id: string; name: string; note: string | null; markedAt: string } | null;
   adminNote: string | null;
   courierName: string | null;
   trackingCode: string | null;
@@ -184,7 +203,13 @@ export async function getOrderDetail(id: string): Promise<AdminOrderDetail | nul
         WHERE e.order_id = o.id), '[]'::json) AS events,
       (SELECT CASE WHEN sm.is_pickup THEN 'pickup' WHEN sm.heraklion_only THEN 'local' ELSE 'courier' END
          FROM shop.shipping_method sm WHERE sm.name = o.shipping_method_name
-         ORDER BY sm.is_pickup DESC LIMIT 1) AS delivery_kind
+         ORDER BY sm.is_pickup DESC LIMIT 1) AS delivery_kind,
+      (SELECT json_build_object(
+          'id', nc.id,
+          'name', TRIM(COALESCE(nc.first_name, '') || ' ' || COALESCE(nc.last_name, '')),
+          'email', nc.email, 'note', nc.no_pickup_note, 'markedAt', nc.no_pickup_at)
+         FROM shop.customer nc WHERE ${NO_PICKUP_MATCH}
+         ORDER BY nc.no_pickup_at DESC LIMIT 1) AS no_pickup_customer
     FROM shop.orders o WHERE o.id = ${id}`) as unknown as Array<Record<string, unknown>>;
 
   const r = rows[0];
@@ -218,6 +243,7 @@ export async function getOrderDetail(id: string): Promise<AdminOrderDetail | nul
     invoiceActivity: (r.invoice_activity as string) ?? null,
     customerNote: (r.customer_note as string) ?? null,
     source: (r.source as string) ?? null,
+    noPickupCustomer: toNoPickupCustomer(r.no_pickup_customer),
     adminNote: (r.admin_note as string) ?? null,
     courierName: (r.courier_name as string) ?? null,
     trackingCode: (r.tracking_code as string) ?? null,
@@ -231,6 +257,12 @@ export async function getOrderDetail(id: string): Promise<AdminOrderDetail | nul
       createdAt: new Date(e.createdAt).toISOString(),
     })),
   };
+}
+
+function toNoPickupCustomer(raw: unknown): AdminOrderDetail["noPickupCustomer"] {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as { id: string; name: string; email: string; note: string | null; markedAt: string };
+  return { id: c.id, name: c.name || c.email, note: c.note, markedAt: new Date(c.markedAt).toISOString() };
 }
 
 /**

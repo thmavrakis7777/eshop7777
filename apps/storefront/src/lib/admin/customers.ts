@@ -18,9 +18,8 @@ import { SHOP_TIME_ZONE } from "@/lib/dates";
  * (customer_id NULL), so "this customer's orders" means linked ones plus
  * unlinked ones with the same email: CUSTOMER_ORDERS below.
  *
- * Admins can deactivate an account but not delete it: orders reference the
- * customer, and a real erasure request needs a decision about that history,
- * not a cascade.
+ * The owner can delete a customer record (deleteCustomer): orders keep their
+ * own copy of the contact details and simply lose the link.
  */
 
 // Orders belonging to customer row c: linked by id, or a guest order (no
@@ -40,6 +39,9 @@ export type AdminCustomerRow = {
   hasAccount: boolean;
   marketingConsent: boolean;
   isActive: boolean;
+  /** «Δεν παραλαμβάνει» (0055): when the owner marked them, and why. */
+  noPickupAt: string | null;
+  noPickupNote: string | null;
   orderCount: number;
   totalSpentCents: number;
   lastOrderAt: string | null;
@@ -62,6 +64,7 @@ export async function listCustomers(filters: { q?: string; page?: number; perPag
            COALESCE(NULLIF(c.phone, ''), c.order_phone) AS phone,
            ${HAS_ACCOUNT} AS has_account,
            c.marketing_consent, c.is_active, c.created_at,
+           c.no_pickup_at, c.no_pickup_note,
            (SELECT COUNT(*) FROM shop.orders o
              WHERE ${CUSTOMER_ORDERS} AND ${LIVE_ORDER_PREDICATE})::int AS order_count,
            COALESCE((SELECT SUM(o.total_cents) FROM shop.orders o
@@ -83,6 +86,7 @@ export async function listCustomers(filters: { q?: string; page?: number; perPag
     phone: string | null; has_account: boolean; marketing_consent: boolean;
     is_active: boolean; created_at: Date; order_count: number; total_spent: number;
     last_order_at: Date | null; total_count: string;
+    no_pickup_at: Date | null; no_pickup_note: string | null;
   }>;
 
   return {
@@ -94,6 +98,8 @@ export async function listCustomers(filters: { q?: string; page?: number; perPag
       hasAccount: r.has_account,
       marketingConsent: r.marketing_consent,
       isActive: r.is_active,
+      noPickupAt: r.no_pickup_at ? new Date(r.no_pickup_at).toISOString() : null,
+      noPickupNote: r.no_pickup_note,
       orderCount: r.order_count,
       totalSpentCents: r.total_spent,
       lastOrderAt: r.last_order_at ? new Date(r.last_order_at).toISOString() : null,
@@ -144,6 +150,7 @@ export async function getCustomerDetail(id: string): Promise<AdminCustomerDetail
            COALESCE(NULLIF(c.phone, ''), c.order_phone) AS phone,
            ${HAS_ACCOUNT} AS has_account,
            c.marketing_consent, c.is_active, c.created_at,
+           c.no_pickup_at, c.no_pickup_note,
            (SELECT COUNT(*) FROM shop.orders o
              WHERE ${CUSTOMER_ORDERS} AND ${LIVE_ORDER_PREDICATE})::int AS order_count,
            COALESCE((SELECT SUM(o.total_cents) FROM shop.orders o
@@ -176,6 +183,8 @@ export async function getCustomerDetail(id: string): Promise<AdminCustomerDetail
     hasAccount: r.has_account as boolean,
     marketingConsent: r.marketing_consent as boolean,
     isActive: r.is_active as boolean,
+    noPickupAt: r.no_pickup_at ? new Date(r.no_pickup_at as string).toISOString() : null,
+    noPickupNote: (r.no_pickup_note as string) ?? null,
     orderCount: r.order_count as number,
     totalSpentCents: r.total_spent as number,
     lastOrderAt: r.last_order_at ? new Date(r.last_order_at as string).toISOString() : null,
@@ -207,6 +216,31 @@ function toOrderAddress(raw: unknown): AdminCustomerDetail["orderAddress"] {
 export async function setCustomerActive(id: string, isActive: boolean): Promise<void> {
   await sql`UPDATE shop.customer SET is_active = ${isActive} WHERE id = ${id}`;
   if (!isActive) await sql`DELETE FROM shop.customer_session WHERE customer_id = ${id}`;
+}
+
+/**
+ * «Δεν παραλαμβάνει» (0055). A note (why, which order) is optional; passing
+ * marked=false clears both. Later orders from them get a warning in the
+ * admin (NO_PICKUP_CUSTOMER in lib/admin/orders.ts) — checkout is not blocked.
+ */
+export async function setCustomerNoPickup(id: string, marked: boolean, note: string | null): Promise<void> {
+  await sql`UPDATE shop.customer
+              SET no_pickup_at = ${marked ? sql`now()` : null},
+                  no_pickup_note = ${marked ? note : null}
+            WHERE id = ${id}`;
+}
+
+/**
+ * Removes the customer record (owner, 2026-12-20). Their orders stay — the
+ * foreign key is ON DELETE SET NULL and every order keeps its own copy of
+ * name, email, phone and address — while their account, sign-ins, sessions,
+ * saved addresses and wishlist go with them (ON DELETE CASCADE). A new order
+ * from the same email creates a fresh row again (recordOrderContact).
+ */
+export async function deleteCustomer(id: string): Promise<{ email: string } | null> {
+  const [row] = await sql<{ email: string }[]>`
+    DELETE FROM shop.customer WHERE id = ${id} RETURNING email`;
+  return row ?? null;
 }
 
 /**

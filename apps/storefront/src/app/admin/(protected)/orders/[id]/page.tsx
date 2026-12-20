@@ -88,6 +88,20 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
         }
       />
 
+      {order.noPickupCustomer && (
+        <div role="alert" className="mb-5 rounded-md border border-danger/40 bg-danger/5 px-4 py-3 text-sm text-danger">
+          <strong>Προσοχή: πελάτης που δεν παραλαμβάνει.</strong>{" "}
+          <Link
+            href={`/admin/customers/${order.noPickupCustomer.id}`}
+            className="underline underline-offset-2"
+          >
+            {order.noPickupCustomer.name}
+          </Link>{" "}
+          σημειώθηκε στις {formatDateTime(order.noPickupCustomer.markedAt)}.
+          {order.noPickupCustomer.note && <span className="text-ink"> {order.noPickupCustomer.note}</span>}
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <section>

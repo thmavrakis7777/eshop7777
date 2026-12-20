@@ -16,7 +16,7 @@ import { subscribeToNewsletterAction } from "@/lib/actions/newsletter";
  * the Privacy Policy link below it, rather than a second checkbox — keeping
  * this genuinely small the way a footer signup is supposed to be.
  */
-export function FooterNewsletterForm() {
+export function FooterNewsletterForm({ className = "mt-3 max-w-xs" }: { className?: string } = {}) {
   const id = useId();
   const [email, setEmail] = useState("");
   const [result, setResult] = useState<{ kind: "success" | "error"; text: string } | undefined>();
@@ -50,7 +50,7 @@ export function FooterNewsletterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 max-w-xs">
+    <form onSubmit={handleSubmit} className={className}>
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor={id} className="sr-only">
           Το email σας

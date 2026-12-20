@@ -56,6 +56,15 @@ export function CategoryManager({
   const [editing, setEditing] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminCategory | null>(null);
+  const [search, setSearch] = useState("");
+
+  // Typed search: a category matches by name or slug, accents and case
+  // ignored («καμινετα» finds «Καμινέτα»). Its parents stay listed (dimmed)
+  // so a match is never shown out of its place in the tree. The ↑/↓ checks
+  // below still look at the full list, so ordering works mid-search too.
+  const query = normalizeForSearch(search.trim());
+  const visibleIds = query ? matchingWithAncestors(categories, query) : null;
+  const matchCount = query ? categories.filter((c) => categoryMatches(c, query)).length : 0;
 
   function run(fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) {
     startTransition(async () => {
@@ -84,7 +93,20 @@ export function CategoryManager({
         </div>
       )}
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Αναζήτηση κατηγορίας ή υποκατηγορίας…"
+          aria-label="Αναζήτηση κατηγορίας"
+          className="min-w-0 flex-1 basis-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-ink sm:basis-auto"
+        />
+        {query && (
+          <span className="text-sm text-ink-muted" role="status">
+            {matchCount === 0 ? "Καμία κατηγορία" : `${matchCount} ${matchCount === 1 ? "κατηγορία" : "κατηγορίες"}`}
+          </span>
+        )}
         <button
           type="button"
           onClick={() => setEditing("new")}
@@ -113,13 +135,16 @@ export function CategoryManager({
           // what the tree glyph below needs to know.
           const canUp = categories.slice(0, index).some((o) => o.parentId === c.parentId);
           const canDown = categories.slice(index + 1).some((o) => o.parentId === c.parentId);
+          if (visibleIds && !visibleIds.has(c.id)) return null;
+          // A parent kept only to show where a match sits.
+          const contextOnly = Boolean(query) && !categoryMatches(c, query);
 
           return (
             <div key={c.id} className="border-b border-border last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-surface">
                 {/* Half the indent on phones, where 1.5rem a level ate the row. */}
                 <div
-                  className="min-w-0 flex-1 pl-[calc(var(--depth)*0.75rem)] md:pl-[calc(var(--depth)*1.5rem)]"
+                  className={`min-w-0 flex-1 pl-[calc(var(--depth)*0.75rem)] md:pl-[calc(var(--depth)*1.5rem)] ${contextOnly ? "opacity-50" : ""}`}
                   style={{ "--depth": c.depth } as React.CSSProperties}
                 >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -248,6 +273,29 @@ export function CategoryManager({
       )}
     </>
   );
+}
+
+function normalizeForSearch(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ");
+}
+
+function categoryMatches(c: AdminCategory, query: string): boolean {
+  return normalizeForSearch(c.name).includes(query) || c.slug.toLowerCase().includes(query);
+}
+
+/** Matching categories plus every parent above them (by parentId). */
+function matchingWithAncestors(categories: AdminCategory[], query: string): Set<string> {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const ids = new Set<string>();
+  for (const c of categories) {
+    if (!categoryMatches(c, query)) continue;
+    let cur: AdminCategory | undefined = c;
+    while (cur && !ids.has(cur.id)) {
+      ids.add(cur.id);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+  }
+  return ids;
 }
 
 function IconButton({

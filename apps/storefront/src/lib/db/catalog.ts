@@ -404,7 +404,7 @@ const SOLD_OUT_LAST_MANUAL_THEN_NEWEST = sql`
   ORDER BY NOT EXISTS (
     SELECT 1 FROM shop.product_variant v
      WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
-  ), cpp.position ASC NULLS LAST, p.created_at DESC`;
+  ), cpp.position ASC NULLS LAST, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
 
 // The same order with the products ticked «Best sellers» lifted to the top
 // of each group — for a homepage showcase set to «Best sellers πρώτα». The
@@ -413,7 +413,7 @@ const SOLD_OUT_LAST_BEST_SELLERS_MANUAL_THEN_NEWEST = sql`
   ORDER BY NOT EXISTS (
     SELECT 1 FROM shop.product_variant v
      WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
-  ), p.is_best_seller DESC, cpp.position ASC NULLS LAST, p.created_at DESC`;
+  ), p.is_best_seller DESC, cpp.position ASC NULLS LAST, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
 
 /**
  * Products in a category, including its descendants — browsing "Κουζίνα"
@@ -430,7 +430,12 @@ export async function getProductsByCategorySlug(
 
   const rows = (await sql`
     WITH RECURSIVE tree AS (
-      SELECT id FROM shop.category WHERE slug = ${slug} AND is_active
+      -- path = each level's place among its siblings, in the same order as
+      -- the subcategory tiles (sort_order, then Greek name). Sorting products
+      -- by their category's path lists a parent page subcategory by
+      -- subcategory, in the owner's order; the page's own products ('{}')
+      -- come first. A leaf page has only '{}', so its order is unchanged.
+      SELECT id, '{}'::int[] AS path FROM shop.category WHERE slug = ${slug} AND is_active
       UNION ALL
       -- Postgres allows a recursive CTE's self-reference (tree) to appear
       -- exactly once in the recursive term — two separate UNION ALL arms
@@ -442,18 +447,34 @@ export async function getProductsByCategorySlug(
       -- without changing its own primary parent_id; walking from tree (not
       -- just the root) also carries in a cross-listed category's own
       -- primary-parent descendants, in the same pass.
-      SELECT c.id
+      SELECT c.id, t.path || edges.rank
         FROM tree t
         JOIN (
-          SELECT id, parent_id AS parent FROM shop.category WHERE is_active
-          UNION ALL
-          SELECT category_id AS id, parent_category_id AS parent FROM shop.category_secondary_parent
+          SELECT e.id, e.parent,
+                 ROW_NUMBER() OVER (PARTITION BY e.parent
+                   ORDER BY ec.sort_order, ec.name COLLATE "el-GR-x-icu")::int AS rank
+            FROM (
+              SELECT id, parent_id AS parent FROM shop.category WHERE is_active
+              UNION ALL
+              SELECT category_id AS id, parent_category_id AS parent FROM shop.category_secondary_parent
+            ) e
+            JOIN shop.category ec ON ec.id = e.id AND ec.is_active
         ) edges ON edges.parent = t.id
         JOIN shop.category c ON c.id = edges.id AND c.is_active
+    ),
+    -- One path per category: a category reachable twice (cross-listed)
+    -- takes its earliest place.
+    tree_path AS (
+      SELECT id, MIN(path) AS path FROM tree GROUP BY id
     )
     SELECT ${productFields}, COUNT(*) OVER () AS total_count
       FROM shop.product p
       LEFT JOIN shop.category c ON c.id = p.category_id
+      JOIN tree_path pc ON pc.id = p.category_id
+      -- The product's own subcategory order («Σειρά προϊόντων» there), so
+      -- inside each subcategory group the parent page matches that page.
+      LEFT JOIN shop.category_product_position own_cpp
+        ON own_cpp.product_id = p.id AND own_cpp.category_id = p.category_id
       -- This page's own manual order (one row per placed product at most:
       -- the primary key is (category_id, product_id)), keyed by the page's
       -- category — not the product's — so each level keeps its own order.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCustomerDetail } from "@/lib/admin/customers";
+import { getAdminUser } from "@/lib/admin/auth";
 import { CustomerControls } from "@/components/admin/CustomerControls";
 import {
   Badge,
@@ -18,7 +19,7 @@ export const metadata = { title: "Πελάτης" };
 
 export default async function AdminCustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const customer = await getCustomerDetail(id);
+  const [customer, admin] = await Promise.all([getCustomerDetail(id), getAdminUser()]);
   if (!customer) notFound();
 
   return (
@@ -33,10 +34,18 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
         action={
           <div className="flex gap-2">
             {customer.hasAccount ? <Badge tone="info">Λογαριασμός</Badge> : <Badge>Επισκέπτης</Badge>}
+            {customer.noPickupAt && <Badge tone="danger">Δεν παραλαμβάνει</Badge>}
             {!customer.isActive && <Badge tone="danger">Ανενεργός</Badge>}
           </div>
         }
       />
+
+      {customer.noPickupAt && (
+        <div role="alert" className="mb-5 rounded-md border border-danger/40 bg-danger/5 px-4 py-3 text-sm text-danger">
+          <strong>Δεν παραλαμβάνει</strong> — σημειώθηκε στις {formatDate(customer.noPickupAt)}.
+          {customer.noPickupNote && <span className="text-ink"> {customer.noPickupNote}</span>}
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Παραγγελίες" value={String(customer.orderCount)} />
@@ -166,9 +175,13 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
             <SectionTitle>Ενέργειες</SectionTitle>
             <CustomerControls
               customerId={customer.id}
+              customerLabel={customer.name || customer.email}
               isActive={customer.isActive}
               hasAccount={customer.hasAccount}
               marketingConsent={customer.marketingConsent}
+              noPickupAt={customer.noPickupAt}
+              orderCount={customer.orders.length}
+              isOwner={admin?.role === "owner"}
             />
           </Card>
         </div>
