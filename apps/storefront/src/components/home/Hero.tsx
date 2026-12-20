@@ -85,6 +85,13 @@ export function HeroSlide({
   // for — so a set mobile image should cover tablet too here, not hand off
   // to the wide desktop shot a whole breakpoint early.
   const mobileBreakpoint = isFirstSection ? "(min-width: 1024px)" : "(min-width: 768px)";
+  // A Hero further down the page (e.g. «ΠΡΟΣΦΟΡΕΣ») stacks on phones
+  // (< 768px, owner's request 2026-12-20): the photo on top at full
+  // brightness, no scrim, and the copy below it on its own dark panel, so
+  // the two no longer blur into one. Its body line is dropped there — the
+  // eyebrow, heading and button already say it. From md up it is the
+  // overlaid banner as before. The full-screen first Hero is untouched.
+  const stacked = !isFirstSection && Boolean(imageUrl);
   // Each image's AVIF, when the upload pipeline made one, goes right before
   // its WebP (AvifSource) — fetchPriority on the <img> carries over to
   // whichever source the browser picks.
@@ -109,8 +116,12 @@ export function HeroSlide({
 
   return (
     <div
-      className={`relative flex flex-col justify-end overflow-hidden bg-surface-strong p-8 md:p-14 ${
-        isFirstSection ? "hero-viewport-fill" : "min-h-[26rem] md:min-h-[32rem]"
+      className={`relative flex flex-col justify-end overflow-hidden md:p-14 ${
+        isFirstSection
+          ? "hero-viewport-fill bg-surface-strong p-8"
+          : stacked
+            ? "bg-ink md:min-h-[32rem] md:bg-surface-strong"
+            : "min-h-[26rem] bg-surface-strong p-8 md:min-h-[32rem]"
       }`}
     >
       {/* A real <img> rather than a CSS background-image: the latter is an
@@ -123,7 +134,17 @@ export function HeroSlide({
           Every Hero but the LCP one waits for the first screen to finish
           loading (AfterPageLoad) — lazy alone still started the «ΠΡΟΣΦΟΡΕΣ»
           Hero's 94 KB alongside the opening photo on phones. */}
-      {photo && (isLcp ? photo : <AfterPageLoad placeholderClassName="absolute inset-0">{photo}</AfterPageLoad>)}
+      {photo &&
+        (stacked ? (
+          // In the flow (a square box) on phones, behind the copy from md up.
+          <div className="relative aspect-square w-full md:absolute md:inset-0 md:aspect-auto">
+            <AfterPageLoad placeholderClassName="absolute inset-0">{photo}</AfterPageLoad>
+          </div>
+        ) : isLcp ? (
+          photo
+        ) : (
+          <AfterPageLoad placeholderClassName="absolute inset-0">{photo}</AfterPageLoad>
+        ))}
       {!imageUrl && <div className="pointer-events-none absolute inset-0" style={DIAGONAL_PATTERN} aria-hidden="true" />}
       {/* Same gradient recipe as the mega-menu promo tile (Header.tsx) — text
           sits at the bottom of this box, so a bottom-heavy scrim guarantees
@@ -133,7 +154,9 @@ export function HeroSlide({
           already light and legible with dark text on its own. */}
       {imageUrl && (
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent"
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent ${
+            stacked ? "hidden md:block" : ""
+          }`}
           aria-hidden="true"
         />
       )}
@@ -169,9 +192,12 @@ export function HeroSlide({
           photo and behind the text. */}
       <div
         className={`relative max-w-xl ${
-          imageUrl
-            ? "isolate before:pointer-events-none before:absolute before:-inset-x-16 before:-top-16 before:-bottom-12 before:-z-10 before:rounded-3xl before:bg-ink/60 before:blur-2xl"
-            : ""
+          stacked
+            ? // Phones: its own dark panel under the photo, so no patch.
+              "px-6 pb-8 pt-7 md:isolate md:p-0 md:before:pointer-events-none md:before:absolute md:before:-inset-x-16 md:before:-top-16 md:before:-bottom-12 md:before:-z-10 md:before:rounded-3xl md:before:bg-ink/60 md:before:blur-2xl"
+            : imageUrl
+              ? "isolate before:pointer-events-none before:absolute before:-inset-x-16 before:-top-16 before:-bottom-12 before:-z-10 before:rounded-3xl before:bg-ink/60 before:blur-2xl"
+              : ""
         }`}
       >
         {eyebrow && (
@@ -185,12 +211,23 @@ export function HeroSlide({
           headingTag === "h1" && <h1 className="sr-only">{storeName}</h1>
         )}
         {body && (
-          <p className={`mt-4 max-w-md text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] ${imageUrl ? "text-white/90" : "text-ink-muted"}`}>{body}</p>
+          <p
+            className={`mt-4 max-w-md text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] ${imageUrl ? "text-white/90" : "text-ink-muted"} ${
+              stacked ? "hidden md:block" : ""
+            }`}
+          >
+            {body}
+          </p>
         )}
         {showButton && (
           <Link
             href={ctaHref!}
-            className="mt-8 inline-flex items-center rounded-sm bg-ink px-6 py-3 text-sm sm:text-base font-semibold text-white transition-colors hover:bg-accent"
+            className={`inline-flex items-center rounded-sm px-6 py-3 text-sm sm:text-base font-semibold transition-colors ${
+              stacked
+                ? // On the dark phone panel the button turns light to stand out.
+                  "mt-6 bg-white text-ink hover:bg-accent hover:text-white md:mt-8 md:bg-ink md:text-white"
+                : "mt-8 bg-ink text-white hover:bg-accent"
+            }`}
           >
             {ctaLabel}
           </Link>
