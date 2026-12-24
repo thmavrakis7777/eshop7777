@@ -11,7 +11,7 @@ export function ProductRailSkeleton({ title, size = "default" }: { title: string
       <div className="flex items-end justify-between">
         <h2 className="text-2xl text-ink md:text-3xl">{title}</h2>
       </div>
-      <div className="mt-6 flex gap-4 overflow-hidden">
+      <div className="mt-6 flex gap-3 overflow-hidden sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}

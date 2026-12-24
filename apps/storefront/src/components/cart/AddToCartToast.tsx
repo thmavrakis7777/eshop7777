@@ -17,7 +17,7 @@ export function AddToCartToast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-4 bottom-4 z-50 flex items-center justify-between gap-3 rounded-md border border-border bg-bg px-4 py-3 shadow-lg pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pb-3 md:inset-x-auto md:bottom-auto md:right-6 md:top-[calc(var(--header-height)+0.75rem)] md:w-80"
+      className="fixed inset-x-4 bottom-[calc(1rem+var(--buy-bar-space,0px))] z-50 flex items-center justify-between gap-3 rounded-md border border-border bg-bg px-4 py-3 shadow-lg pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pb-3 md:inset-x-auto md:bottom-auto md:right-6 md:top-[calc(var(--header-height)+0.75rem)] md:w-80"
     >
       <div className="flex items-center gap-2 text-sm">
         <span className="text-ink">Προστέθηκε στο καλάθι</span>

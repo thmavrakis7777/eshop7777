@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { Product } from "@/lib/types";
 import { addLineItemAction } from "@/lib/actions/cart";
 import { useCartUI } from "@/components/cart/CartUIProvider";
@@ -15,6 +15,7 @@ import { ColourSwatches } from "@/components/product/ColourSwatches";
 import { rememberColourChoice } from "@/lib/colour-variants";
 import { formatMetres, maxSteps, minSteps, stepPriceCents } from "@/lib/length";
 import { formatPrice } from "@/lib/format";
+import { StickyBuyBar } from "@/components/product/StickyBuyBar";
 
 // Handles both today's catalog (always exactly one variant) and a future
 // multi-variant product: with >1 variant, a choice is required before the
@@ -126,6 +127,21 @@ export function AddToCartButton({
     });
   }
 
+  // The phone buy bar (StickyBuyBar) repeats this button while it is off
+  // screen, with the price of exactly what a tap would add.
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const barUnitAmount = stepCents != null ? stepCents / 100 : selectedVariant?.price.amount;
+  const barPrice =
+    selectedVariant && barUnitAmount != null && isQuantityValid
+      ? formatPrice({ ...selectedVariant.price, amount: (Math.round(barUnitAmount * 100) * quantity) / 100 })
+      : null;
+  const barDetail = [
+    colourSelection?.selected.title,
+    length ? formatMetres(quantity, length.stepCm) : quantity > 1 ? `${quantity} τεμ.` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const label = isOutOfStock
     ? "Εξαντλήθηκε"
     : isPending
@@ -214,6 +230,7 @@ export function AddToCartButton({
       )}
       <div className="flex flex-col gap-1.5">
         <button
+          ref={buttonRef}
           type="button"
           className={className}
           onClick={handleClick}
@@ -241,6 +258,24 @@ export function AddToCartButton({
           <NotifyWhenAvailableForm key={selectedVariant.id} variantId={selectedVariant.id} />
         )}
       </div>
+      {!isOutOfStock && (
+        <StickyBuyBar
+          buttonRef={buttonRef}
+          title={product.title}
+          price={barPrice}
+          // The struck price is for one piece, so only beside a single one.
+          compareAtPrice={
+            !product.priceRange && !length && quantity === 1 && product.compareAtPrice
+              ? formatPrice(product.compareAtPrice)
+              : null
+          }
+          detail={barPrice ? barDetail : ""}
+          canAdd={canAdd}
+          isPending={isPending}
+          error={error}
+          onAdd={handleClick}
+        />
+      )}
     </div>
   );
 }

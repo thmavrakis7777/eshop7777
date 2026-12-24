@@ -88,7 +88,7 @@ export function ProductRail({
           // above, OUTSIDE the scroller, so overflow-x-auto doesn't clip
           // them and the far-right cards stretched the whole page to
           // ~6000px — phones then let you zoom out / pan into blank space.
-          className="relative scrollbar-hide flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          className="relative scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
         >
           {products.map((p) => (
             <div key={p.id} className={`flex-none snap-start ${RAIL_CARD_WIDTH[size]}`}>

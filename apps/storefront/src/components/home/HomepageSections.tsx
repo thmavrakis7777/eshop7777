@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { Hero } from "@/components/home/Hero";
+import { Hero, type OfferCategoryLink } from "@/components/home/Hero";
 import { CategoryGrid } from "@/components/home/CategoryGrid";
 import { ProductRail } from "@/components/home/ProductRail";
 import { ProductRailSkeleton } from "@/components/home/ProductRailSkeleton";
@@ -31,10 +31,14 @@ import type { NavCategory } from "@/lib/types";
 async function RailSection({ section }: { section: HomepageSection }) {
   const products = await resolveRailProducts(section.config.source);
   if (products.length === 0) return null;
+  // A best-sellers rail always has a page of its own, so its «Δείτε όλα»
+  // shows even when no link was entered for the section (owner, 2026-12-24).
+  const viewAllHref =
+    section.config.viewAllHref || (section.config.source?.type === "best_sellers" ? "/best-sellers" : undefined);
   return (
     <ProductRail
       title={section.heading ?? ""}
-      viewAllHref={section.config.viewAllHref ?? undefined}
+      viewAllHref={viewAllHref}
       products={products}
       waitForPageLoad
       size="large"
@@ -92,6 +96,7 @@ export function HomepageSectionGroup({
   isFirstGroup = false,
   isFirstHero = true,
   showcaseNumber = 1,
+  offerCategories,
 }: {
   group: HomepageSection[];
   categories: NavCategory[];
@@ -107,6 +112,8 @@ export function HomepageSectionGroup({
   // is the page's <h1>; every later Hero gets an <h2>. Not the same as
   // isFirstGroup: the page may open with another kind of section.
   isFirstHero?: boolean;
+  // For the «ΠΡΟΣΦΟΡΕΣ» Hero's category buttons; other sections ignore it.
+  offerCategories?: OfferCategoryLink[];
 }) {
   const first = group[0];
 
@@ -124,7 +131,13 @@ export function HomepageSectionGroup({
     // see groupSections() in lib/data/homepage-sections.ts.
     case "hero":
       return reveal(
-        <Hero slides={group} storeName={storeName} isFirstSection={isFirstGroup} headingTag={isFirstHero ? "h1" : "h2"} />
+        <Hero
+          slides={group}
+          storeName={storeName}
+          isFirstSection={isFirstGroup}
+          headingTag={isFirstHero ? "h1" : "h2"}
+          offerCategories={offerCategories}
+        />
       );
 
     case "promo":

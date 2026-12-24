@@ -72,3 +72,4 @@ We have **no search-volume data** (no Keyword Planner, no Search Console export)
 
 ## Change log
 - 2026-11-07: map created from the owner's keyword-strategy note; all terms `υπόθεση`.
+- 2026-12-20: ΚΗΠΟΣ — owner: γλαστροθήκη ↔ «βάση γλάστρας»; every γλαστροθήκη gets «βάση γλάστρας» in its SEO title and meta (owner's call, no search data).

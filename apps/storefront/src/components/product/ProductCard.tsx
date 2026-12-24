@@ -146,7 +146,12 @@ export function ProductCard({
             // 2026-10-16).
             <div className="flex items-center justify-between gap-1.5">
               {product.code && (
-                <span className="min-w-0 truncate text-xs text-ink-muted">Κωδικός: {product.code}</span>
+                // Shortened on phones: beside four dots on a ~140px card the
+                // full word cut the code itself off.
+                <span className="min-w-0 truncate text-xs text-ink-muted">
+                  <span className="sm:hidden">Κωδ.</span>
+                  <span className="hidden sm:inline">Κωδικός:</span> {product.code}
+                </span>
               )}
               <ColourSwatches
                 colours={colours}
@@ -187,7 +192,7 @@ export function ProductCard({
           {hasSingleVariant || colour ? (
             <button
               type="button"
-              className="w-full rounded-sm bg-ink px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-sm bg-ink px-1 py-2.5 sm:px-4 text-xs font-medium text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
               onClick={colour ? () => addVariant(colour) : quickAdd}
               disabled={isPending || isOutOfStock}
             >
@@ -196,7 +201,7 @@ export function ProductCard({
           ) : (
             <Link
               href={`/proionta/${product.handle}`}
-              className="w-full rounded-sm bg-ink px-4 py-2.5 text-center text-xs font-medium text-white transition-colors hover:bg-accent"
+              className="w-full rounded-sm bg-ink px-1 py-2.5 sm:px-4 text-center text-xs font-medium text-white transition-colors hover:bg-accent"
             >
               {/* A length product picks its length on the product page (owner,
                   2026-10-17) — never a silent 1 μ add from the card. */}

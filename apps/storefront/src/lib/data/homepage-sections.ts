@@ -2,6 +2,7 @@ import { getHomepageSections } from "@/lib/db/content";
 import {
   getBestSellerProducts,
   getBestSellersFilledProducts,
+  getCategoryCountsByHandle,
   getNewArrivals,
   getNewArrivalsPaged,
   getProductsByCategoryHandle,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/data/products";
 import { getCollectionByHandle } from "@/lib/data/collections";
 import type { HomepageSection, ProductRailSource, ShowcaseSource } from "@/lib/content-types";
+import { categoryListingUrl } from "@/lib/filtered-url";
 import type { CategoryNode, NavCategory, Product } from "@/lib/types";
 
 export { getHomepageSections };
@@ -84,6 +86,41 @@ export async function resolveRailProducts(source: ProductRailSource | undefined)
     // the reason silently makes a misconfigured section indistinguishable
     // from an empty one — log it so it's diagnosable.
     console.error(`[homepage] rail source "${source.type}" failed to resolve:`, err);
+    return [];
+  }
+}
+
+// The owner's order for the offers banner's buttons (2026-12-24), which is
+// not the menu's. A main category added later goes after these.
+const OFFER_CATEGORY_ORDER = [
+  "kouzina",
+  "spiti-organosi",
+  "ygraerio",
+  "kipos",
+  "banio",
+  "kleidia-asfaleia",
+  "ergaleia",
+];
+
+/**
+ * The main categories that have products on offer right now, in the order
+ * above, each linking to its own offers (the menu's «Προσφορές» link target). Drawn
+ * from live prices, so the buttons on the «ΠΡΟΣΦΟΡΕΣ» banner need no upkeep
+ * and never lead to an empty list. Same degrade-to-empty contract as above.
+ */
+export async function getOfferCategories(categories: NavCategory[]): Promise<{ name: string; href: string }[]> {
+  try {
+    const counts = await getCategoryCountsByHandle(categories.map((c) => c.handle), { saleOnly: true });
+    const rank = (handle: string) => {
+      const i = OFFER_CATEGORY_ORDER.indexOf(handle);
+      return i === -1 ? OFFER_CATEGORY_ORDER.length : i;
+    };
+    return categories
+      .filter((c) => (counts[c.handle] ?? 0) > 0)
+      .sort((a, b) => rank(a.handle) - rank(b.handle))
+      .map((c) => ({ name: c.name, href: categoryListingUrl(c.canonicalHref, "sale=1") }));
+  } catch (err) {
+    console.error("[homepage] offer categories failed to resolve:", err);
     return [];
   }
 }

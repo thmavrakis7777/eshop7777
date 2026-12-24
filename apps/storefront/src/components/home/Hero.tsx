@@ -1,6 +1,7 @@
 import Link from "@/components/ui/Link";
 import type { HomepageSection } from "@/lib/content-types";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
+import { HorizontalScroller } from "@/components/ui/HorizontalScroller";
 import { AfterPageLoad } from "@/components/ui/AfterPageLoad";
 import { AvifSource, WithAvif } from "@/components/ui/AvifSource";
 
@@ -47,12 +48,16 @@ const DEFAULT_HERO: HomepageSection = {
 // changes how a heading looks.
 export type HeroHeadingTag = "h1" | "h2" | "p";
 
+/** A main category with products on offer now, linking to just those. */
+export type OfferCategoryLink = { name: string; href: string };
+
 export function HeroSlide({
   content,
   headingTag = "h1",
   storeName,
   isFirstSection = false,
   isLcp = false,
+  offerCategories = [],
 }: {
   content: HomepageSection;
   headingTag?: HeroHeadingTag;
@@ -70,6 +75,9 @@ export function HeroSlide({
   // (and carousel slides 2+) downloaded on page load and competed with the
   // real LCP image (Speed audit SPD-11, measured: a 93 KB «ΠΡΟΣΦΟΡΕΣ» hero).
   isLcp?: boolean;
+  // Shown under the button of the «ΠΡΟΣΦΟΡΕΣ» banner only (a banner further
+  // down the page whose button leads to /prosfores).
+  offerCategories?: OfferCategoryLink[];
 }) {
   const { eyebrow, heading, body, ctaLabel, ctaHref, imageUrl, mobileImageUrl, imageAlt } = content;
   // Lazy works for carousel slides too: they sit off-screen to the side in
@@ -237,6 +245,29 @@ export function HeroSlide({
             {ctaLabel}
           </Link>
         )}
+        {stacked && showButton && ctaHref === "/prosfores" && offerCategories.length > 1 && (
+          <nav aria-label="Προσφορές ανά κατηγορία" className="mt-5">
+            {/* Always one row, however many categories are on offer (owner,
+                2026-12-24): it swipes on phones, up to the screen edge, and
+                gets arrows for a mouse when it doesn't fit. */}
+            <HorizontalScroller
+              label="Προσφορές ανά κατηγορία, κύλιση με το πληκτρολόγιο ή αφή"
+              previousLabel="Προηγούμενες κατηγορίες"
+              nextLabel="Επόμενες κατηγορίες"
+              className="-mx-6 !gap-2 px-6 scroll-px-6 md:mx-0 md:px-0 md:scroll-px-0"
+            >
+              {offerCategories.map((c) => (
+                <Link
+                  key={c.href}
+                  href={c.href}
+                  className="inline-flex min-h-10 shrink-0 snap-start items-center whitespace-nowrap rounded-sm border border-white/50 px-3.5 text-sm font-medium text-white transition-colors hover:border-accent hover:bg-accent hover:text-white md:border-ink/40 md:bg-white/70 md:text-ink"
+                >
+                  {c.name}
+                </Link>
+              ))}
+            </HorizontalScroller>
+          </nav>
+        )}
       </div>
     </div>
   );
@@ -256,11 +287,13 @@ export function Hero({
   isFirstSection = false,
   // "h2" for every Hero after the page's first one — see HeroSlide.
   headingTag = "h1",
+  offerCategories,
 }: {
   slides: HomepageSection[];
   storeName: string;
   isFirstSection?: boolean;
   headingTag?: "h1" | "h2";
+  offerCategories?: OfferCategoryLink[];
 }) {
   return (
     // Deliberately not container-shell: the hero is meant to run edge to
@@ -289,6 +322,7 @@ export function Hero({
           storeName={storeName}
           isFirstSection={isFirstSection}
           isLcp={isFirstSection}
+          offerCategories={offerCategories}
         />
       )}
     </section>

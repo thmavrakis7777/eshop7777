@@ -5,7 +5,7 @@ import { HomepageSectionGroup } from "@/components/home/HomepageSections";
 import { TrustStrip } from "@/components/home/TrustStrip";
 import { Newsletter } from "@/components/home/Newsletter";
 import { getNavCategories } from "@/lib/data/categories";
-import { getHomepageSections, groupSections } from "@/lib/data/homepage-sections";
+import { getHomepageSections, getOfferCategories, groupSections } from "@/lib/data/homepage-sections";
 import { getSeoOverride } from "@/lib/data/seo";
 import { getBranding } from "@/lib/data/branding";
 import { siteUrl } from "@/lib/site-config";
@@ -71,6 +71,11 @@ export default async function HomePage() {
   // Only the first Hero's heading is the page's <h1> (SEO-032).
   const firstHeroIndex = groups.findIndex((group) => group[0].kind === "hero");
 
+  // Asked for only when a banner leads to the offers page.
+  const offerCategories = sections.some((s) => s.kind === "hero" && s.ctaHref === "/prosfores")
+    ? await getOfferCategories(categories)
+    : [];
+
   return (
     <>
       {groups.length > 0 ? (
@@ -83,6 +88,7 @@ export default async function HomePage() {
             isFirstGroup={index === 0}
             isFirstHero={index === firstHeroIndex}
             showcaseNumber={showcaseNumbers[index]}
+            offerCategories={offerCategories}
           />
         ))
       ) : (
