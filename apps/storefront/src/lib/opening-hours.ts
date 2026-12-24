@@ -189,6 +189,27 @@ export function parseWeeklySchedule(input: string | null | undefined): DaySchedu
   return schedule.some((d) => d.ranges.length > 0) ? schedule : null;
 }
 
+const SHORT_DAY_NAMES = ["Δευ", "Τρ", "Τετ", "Πεμ", "Παρ", "Σαβ", "Κυρ"];
+
+/**
+ * The week in as few lines as it takes: days with the same hours share one,
+ * e.g. "Δευ, Τετ, Σαβ: 9:00–15:00". For narrow places (the mobile menu).
+ * Text the parser can't read comes back as typed, on one line.
+ */
+export function compactHoursLines(input: string | null | undefined): string[] {
+  const text = input?.trim();
+  if (!text) return [];
+  const schedule = parseWeeklySchedule(text);
+  if (!schedule) return [text];
+  const short = (time: string) => time.replace(/^0/, "");
+  const byHours = new Map<string, string[]>();
+  for (const { day, ranges } of schedule) {
+    const hours = ranges.length > 0 ? ranges.map((r) => `${short(r.opens)}–${short(r.closes)}`).join(" & ") : "Κλειστά";
+    byHours.set(hours, [...(byHours.get(hours) ?? []), SHORT_DAY_NAMES[day]]);
+  }
+  return [...byHours].map(([hours, days]) => `${days.join(", ")}: ${hours}`);
+}
+
 export function parseOpeningHours(input: string | null | undefined): OpeningHoursSpecification[] | null {
   const schedule = parseWeeklySchedule(input);
   if (!schedule) return null;

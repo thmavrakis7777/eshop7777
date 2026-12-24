@@ -181,6 +181,8 @@ export type NavCategory = CategoryNode & {
 export type MenuCategory = Pick<Category, "name" | "handle" | "mobileViewAllButton"> & {
   canonicalHref: string;
   displayChildren: MenuCategory[];
+  /** Subcategories with a photo only — the drawer's row thumbnail. */
+  imagePath?: string;
 };
 
 // Only top-level entries carry the mega-menu promo tile, same as NavCategory.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpeningHours, parseWeeklySchedule } from "./opening-hours";
+import { compactHoursLines, parseOpeningHours, parseWeeklySchedule } from "./opening-hours";
 
 // Exactly as saved in Settings on 2026-09-16 — one line, «Τρ» abbreviation,
 // doubled spaces and en dashes included.
@@ -13,6 +13,21 @@ const spec = (dayOfWeek: string[], opens: string, closes: string) => ({
   closes,
 });
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+describe("compactHoursLines", () => {
+  it("puts days with the same hours on one line", () => {
+    expect(compactHoursLines(STORE_HOURS)).toEqual([
+      "Δευ, Τετ, Σαβ: 9:00–15:00",
+      "Τρ, Πεμ, Παρ: 9:00–14:30 & 17:30–21:00",
+      "Κυρ: Κλειστά",
+    ]);
+  });
+
+  it("falls back to the text as typed, and to nothing when empty", () => {
+    expect(compactHoursLines("Κατόπιν ραντεβού")).toEqual(["Κατόπιν ραντεβού"]);
+    expect(compactHoursLines(" ")).toEqual([]);
+  });
+});
 
 describe("parseOpeningHours", () => {
   it("reads a single weekday range", () => {

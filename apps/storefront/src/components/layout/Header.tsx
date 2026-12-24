@@ -17,7 +17,7 @@ import {
   SearchIcon,
   UserIcon,
 } from "@/components/ui/Icons";
-import { MobileMenu } from "./MobileMenu";
+import { MobileMenu, type MenuContact } from "./MobileMenu";
 import { SearchBox } from "./SearchBox";
 import { StoreLogo } from "./StoreLogo";
 import { HoverPrefetchLink } from "@/components/ui/HoverPrefetchLink";
@@ -76,12 +76,15 @@ export function Header({
   navItems,
   storeName,
   logoUrl,
+  contact,
 }: {
   categories: MenuNavCategory[];
   /** Resolved main nav — owner-composed items, or the category fallback. */
   navItems: NavItem[];
   storeName: string;
   logoUrl: string | null;
+  /** Phone and shop details at the foot of the mobile menu. */
+  contact: MenuContact;
 }) {
   // From the shared client cart, not layout props: cart actions no longer
   // re-render the layout, so props would freeze at the first page load.
@@ -724,6 +727,7 @@ export function Header({
         navItems={navItems}
         storeName={storeName}
         logoUrl={logoUrl}
+        contact={contact}
         onClose={() => {
           setMobileOpen(false);
           mobileTriggerRef.current?.focus();

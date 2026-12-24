@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import Link from "@/components/ui/Link";
 import type { MenuCategory, MenuNavCategory } from "@/lib/types";
 import type { NavItem } from "@/lib/data/navigation";
-import { ChevronRightIcon, CloseIcon, HeartIcon, UserIcon } from "@/components/ui/Icons";
+import { ChevronRightIcon, CloseIcon, HeartIcon, MapPinIcon, PhoneIcon, UserIcon } from "@/components/ui/Icons";
 import { StoreLogo } from "./StoreLogo";
 import { MenuItemIcon } from "./MenuIcons";
+import { telHref } from "./PhoneOrders";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { publicImageUrl } from "@/lib/storage/urls";
 import { WithAvif } from "@/components/ui/AvifSource";
@@ -28,12 +29,21 @@ const DEFAULT_VIEW_ALL_TEXT = "Δείτε Όλα τα Προϊόντα της Κ
 // 44px one-handed target, on the narrowest phone the shop supports.
 const ROW = "flex w-full items-center gap-3 px-4 py-4 text-left";
 
+/** From Settings; every missing piece simply doesn't render. */
+export type MenuContact = {
+  phone: string | null;
+  address: string | null;
+  hours: string[];
+  mapsUrl: string | null;
+};
+
 type DrawerProps = {
   onClose: () => void;
   categories: MenuNavCategory[];
   navItems: NavItem[];
   storeName: string;
   logoUrl: string | null;
+  contact: MenuContact;
 };
 
 /**
@@ -54,6 +64,7 @@ function MenuDrawer({
   navItems,
   storeName,
   logoUrl,
+  contact,
 }: DrawerProps) {
   /**
    * The categories drilled into, outermost first — empty means the top level.
@@ -171,7 +182,7 @@ function MenuDrawer({
               changed, since the drawer itself never moves. */}
           <div
             key={currentHref}
-            className="menu-level"
+            className="menu-level flex min-h-full flex-col"
             style={{ "--menu-level-from": goingBack ? "-1rem" : "1rem" } as React.CSSProperties}
           >
             {current ? (
@@ -273,7 +284,7 @@ function MenuDrawer({
                           canonical children plus anything cross-listed
                           here (shop.category_secondary_parent). */}
                       {current.displayChildren.map((child) => (
-                        <CategoryRow key={child.handle} node={child} onDrill={drillInto} onClose={onClose} />
+                        <CategoryRow key={child.handle} node={child} thumb={showsThumbs(current.displayChildren)} onDrill={drillInto} onClose={onClose} />
                       ))}
                       {promoLink}
                       {/* Default position — the last element in the
@@ -374,12 +385,95 @@ function MenuDrawer({
                     );
                   })}
                 </nav>
+                <MenuContactBlock contact={contact} />
               </>
             )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * How to reach the shop, at the foot of the menu's first level (owner,
+ * 2026-12-24). `mt-auto` keeps it at the bottom of a tall phone, in space
+ * that was empty; on a short one it follows the categories and scrolls.
+ */
+function MenuContactBlock({ contact }: { contact: MenuContact }) {
+  const { phone, address, hours, mapsUrl } = contact;
+  if (!phone && !address && hours.length === 0) return null;
+  const shop = (
+    <>
+      <MapPinIcon className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink">Το κατάστημά μας</span>
+        {address && <span className="mt-0.5 block whitespace-pre-line text-xs text-ink-muted">{address}</span>}
+        {hours.map((line) => (
+          <span key={line} className="mt-0.5 block text-xs text-ink-muted tabular-nums">
+            {line}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+  const shopRow = "flex items-start gap-3 px-4 py-3";
+  return (
+    <div className="mt-auto border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
+      {phone && (
+        <a href={telHref(phone)} className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <PhoneIcon className="h-5 w-5 shrink-0 text-accent" />
+          <span className="text-sm font-medium text-ink">
+            Καλέστε μας <span className="whitespace-nowrap tabular-nums">{phone}</span>
+          </span>
+        </a>
+      )}
+      {(address || hours.length > 0) &&
+        (mapsUrl ? (
+          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={shopRow}>
+            {shop}
+          </a>
+        ) : (
+          <div className={shopRow}>{shop}</div>
+        ))}
+    </div>
+  );
+}
+
+/**
+ * Photos only where at least half of a level's rows have one: a lone
+ * thumbnail in a list of twenty names reads as a mistake. Turns itself on as
+ * the owner adds category photos.
+ */
+function showsThumbs(children: MenuCategory[]): boolean {
+  return children.filter((c) => c.imagePath).length * 2 >= children.length;
+}
+
+/**
+ * A subcategory's photo, 40px so a row with one is exactly as tall as a row
+ * without (the negative margin gives back what exceeds the text line). The
+ * box stays when there is no photo, so every name starts at the same edge —
+ * and it keeps WithAvif's <source> from becoming a flex item of the row,
+ * which would add a stray gap before the photo.
+ */
+function RowThumb({ imagePath }: { imagePath?: string }) {
+  const imageUrl = publicImageUrl(imagePath);
+  return (
+    <span className="-my-2.5 block h-10 w-10 shrink-0">
+      {imageUrl && (
+        <WithAvif src={imageUrl}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40x40 thumbnail, same call as the promo row above. */}
+          <img
+            src={imageUrl}
+            alt=""
+            width={40}
+            height={40}
+            loading="lazy"
+            className="h-10 w-10 rounded-sm bg-surface object-cover"
+          />
+        </WithAvif>
+      )}
+    </span>
   );
 }
 
@@ -393,10 +487,12 @@ function MenuDrawer({
  */
 function CategoryRow({
   node,
+  thumb,
   onDrill,
   onClose,
 }: {
   node: MenuCategory;
+  thumb: boolean;
   onDrill: (node: MenuCategory) => void;
   onClose: () => void;
 }) {
@@ -411,6 +507,7 @@ function CategoryRow({
         className={`${ROW} border-b border-border text-sm text-ink last:border-0`}
         onClick={onClose}
       >
+        {thumb && <RowThumb imagePath={node.imagePath} />}
         <span className="min-w-0 flex-1 break-words">{node.name}</span>
       </Link>
     );
@@ -422,6 +519,7 @@ function CategoryRow({
       className={`${ROW} border-b border-border text-sm text-ink last:border-0`}
       onClick={() => onDrill(node)}
     >
+      {thumb && <RowThumb imagePath={node.imagePath} />}
       <span className="min-w-0 flex-1 break-words">
         {node.name}
         <span className="sr-only">: εμφάνιση υποκατηγοριών</span>

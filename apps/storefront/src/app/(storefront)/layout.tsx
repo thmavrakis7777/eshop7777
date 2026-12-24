@@ -26,8 +26,8 @@ import { getPublishedLegalPages } from "@/lib/data/content-pages";
 import { getNationwideFreeShippingThresholdCents } from "@/lib/data/checkout";
 import { resolveStockInquiryContact } from "@/lib/whatsapp";
 import { hasAnyAnalyticsService } from "@/lib/content-types";
-import { parseOpeningHours } from "@/lib/opening-hours";
-import { storeLocationJsonLd, storeProfileSameAs } from "@/lib/maps";
+import { compactHoursLines, parseOpeningHours } from "@/lib/opening-hours";
+import { storeLocationJsonLd, storeMapsUrl, storeProfileSameAs } from "@/lib/maps";
 
 /**
  * Everything the shop wears: announcement bar, promo banner, header, footer,
@@ -265,6 +265,12 @@ export default async function StorefrontLayout({ children }: { children: React.R
               navItems={navItems}
               storeName={branding.storeName}
               logoUrl={branding.logoUrl}
+              contact={{
+                phone: settings?.contactPhone?.trim() || null,
+                address: settings?.contactAddress?.trim() || null,
+                hours: compactHoursLines(settings?.businessHours),
+                mapsUrl: storeMapsUrl(settings?.contactAddress),
+              }}
             />
             <main id="main-content" className="flex-1">
               {children}

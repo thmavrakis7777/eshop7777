@@ -48,9 +48,18 @@ describe("toMenuCategories", () => {
           canonicalHref: "/kouzina/tigania",
           mobileViewAllButton: { enabled: true, text: "Δείτε όλα", position: "bottom" },
           displayChildren: [],
+          // The drawer's row thumbnail — subcategories only, not the root.
+          imagePath: "categories/x.jpg",
         },
       ],
     });
+  });
+
+  it("leaves the photo out entirely for a subcategory without one", () => {
+    const leaf = node("tigania", { imagePath: null });
+    const [menu] = toMenuCategories([{ ...node("kouzina", { displayChildren: [leaf] }), promo: undefined }]);
+
+    expect(menu.displayChildren[0]).not.toHaveProperty("imagePath");
   });
 
   it("maps a cross-listed category once, shared under every parent", () => {

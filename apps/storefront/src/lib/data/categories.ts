@@ -271,6 +271,7 @@ export const getNavCategories = cache(async (): Promise<NavCategory[]> => {
  * forever.
  */
 export function toMenuCategories(roots: NavCategory[]): MenuNavCategory[] {
+  const rootIds = new Set(roots.map((root) => root.id));
   const mapped = new Map<string, MenuCategory>();
   const toMenu = (node: CategoryNode): MenuCategory => {
     const existing = mapped.get(node.id);
@@ -281,6 +282,9 @@ export function toMenuCategories(roots: NavCategory[]): MenuNavCategory[] {
       canonicalHref: node.canonicalHref,
       mobileViewAllButton: node.mobileViewAllButton,
       displayChildren: [],
+      // Left out when empty, and for main categories (they show a line icon
+      // in the drawer): this tree ships in every page's payload.
+      ...(!rootIds.has(node.id) && node.imagePath ? { imagePath: node.imagePath } : {}),
     };
     mapped.set(node.id, menu);
     menu.displayChildren = node.displayChildren.map(toMenu);
