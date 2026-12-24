@@ -60,8 +60,6 @@ export type AdminCategory = {
   // applies at every depth (any category with children shows this link),
   // so it is not gated to depth === 0 anywhere.
   viewAllEnabled: boolean;
-  viewAllButtonText: string | null;
-  viewAllPosition: "top" | "bottom";
   // True many-to-many cross-listing (shop.category_secondary_parent) — this
   // category's primary parent stays parentId above (unchanged, still what
   // determines its one canonical URL); these are the EXTRA parents it also
@@ -104,7 +102,7 @@ export async function listCategoryTree(): Promise<AdminCategory[]> {
       megamenu_enabled: boolean; megamenu_image_path: string | null;
       megamenu_title: string | null; megamenu_description: string | null;
       megamenu_button_text: string | null; megamenu_destination_type: string;
-      view_all_enabled: boolean; view_all_button_text: string | null; view_all_position: string;
+      view_all_enabled: boolean;
     }[]
   >`
     WITH RECURSIVE tree AS (
@@ -129,9 +127,7 @@ export async function listCategoryTree(): Promise<AdminCategory[]> {
       cp.description AS megamenu_description,
       cp.button_text AS megamenu_button_text,
       COALESCE(cp.destination_type, 'all_products') AS megamenu_destination_type,
-      COALESCE(vab.enabled, true) AS view_all_enabled,
-      vab.button_text AS view_all_button_text,
-      COALESCE(vab.position, 'bottom') AS view_all_position
+      COALESCE(vab.enabled, true) AS view_all_enabled
     FROM tree t
     LEFT JOIN shop.category_promo cp ON cp.category_id = t.id
     LEFT JOIN shop.category_view_all_button vab ON vab.category_id = t.id
@@ -150,8 +146,6 @@ export async function listCategoryTree(): Promise<AdminCategory[]> {
     megaMenuButtonText: r.megamenu_button_text,
     megaMenuDestinationType: r.megamenu_destination_type === "sale" ? "sale" : "all_products",
     viewAllEnabled: r.view_all_enabled,
-    viewAllButtonText: r.view_all_button_text,
-    viewAllPosition: r.view_all_position === "top" ? "top" : "bottom",
     secondaryParents: secondaryByCategory.get(r.id) ?? [],
   }));
 }
@@ -198,18 +192,20 @@ export async function saveCategoryMegaMenuPromo(
  * link config. Same upsert-not-delete pattern and same reasoning as
  * saveCategoryMegaMenuPromo above, in its own table (0021) — a completely
  * separate feature from the mega-menu promo, not a variant of it.
+ *
+ * Only on/off: since 2026-12-24 the link has one fixed place and wording
+ * (beside the level's title), so the button_text and position columns are no
+ * longer read by the menu and are left as they are.
  */
 export async function saveCategoryViewAllButton(
   categoryId: string,
-  input: { enabled: boolean; buttonText: string | null; position: "top" | "bottom" }
+  enabled: boolean
 ): Promise<void> {
   await sql`
-    INSERT INTO shop.category_view_all_button (category_id, enabled, button_text, position, updated_at)
-    VALUES (${categoryId}, ${input.enabled}, ${input.buttonText}, ${input.position}, now())
+    INSERT INTO shop.category_view_all_button (category_id, enabled, updated_at)
+    VALUES (${categoryId}, ${enabled}, now())
     ON CONFLICT (category_id) DO UPDATE SET
       enabled = EXCLUDED.enabled,
-      button_text = EXCLUDED.button_text,
-      position = EXCLUDED.position,
       updated_at = now()`;
 }
 

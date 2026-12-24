@@ -16,14 +16,6 @@ import { WithAvif } from "@/components/ui/AvifSource";
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Mirrors DEFAULT_VIEW_ALL_TEXT in lib/data/categories.ts — only used as a
-// last-resort fallback if a MenuCategory somehow arrives without
-// mobileViewAllButton populated (every real node from fetchAllCategories
-// always has it, and toMenuCategories copies it through; this keeps the
-// component correct even if a caller ever hands it a hand-built node that
-// omits the optional field).
-const DEFAULT_VIEW_ALL_TEXT = "Δείτε Όλα τα Προϊόντα της Κατηγορίας";
-
 // One shape for every tappable line in the drawer. py-4 puts a text-sm row at
 // 52px and the smaller text-xs back row at 48px — both comfortably past the
 // 44px one-handed target, on the narrowest phone the shop supports.
@@ -201,7 +193,24 @@ function MenuDrawer({
                   {/* Where you are. Wraps rather than truncates — a clipped
                       Greek category name is unreadable, and the heading is
                       the only thing naming the level. */}
-                  <h2 className="-mt-1 px-4 pb-4 font-display text-lg break-words text-ink">{current.name}</h2>
+                  <div className="-mt-1 flex items-start justify-between gap-4 pl-4">
+                    <h2 className="min-w-0 pb-4 font-display text-lg break-words text-ink">{current.name}</h2>
+                    {/* Beside the title, in the part that never scrolls
+                        (owner, 2026-12-24): as the list's last row it took a
+                        scroll past every subcategory to find. The padding
+                        around the words is tap area. Off per category from
+                        Category Management → "Κινητό μενού". */}
+                    {(current.mobileViewAllButton?.enabled ?? true) && (
+                      <Link
+                        href={currentHref}
+                        aria-label={`Δείτε όλα: ${current.name}`}
+                        className="-mt-2 shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium text-accent"
+                        onClick={onClose}
+                      >
+                        Δείτε όλα <span aria-hidden="true">→</span>
+                      </Link>
+                    )}
+                  </div>
                 </div>
 
                 {(() => {
@@ -249,36 +258,8 @@ function MenuDrawer({
                       </span>
                     </Link>
                   ) : null;
-                  // Dashboard-configurable (Category Management → "Κινητό
-                  // μενού"): enable/disable, button text, and top/bottom
-                  // position, per category, surviving renames since it's
-                  // keyed by the category's own id (shop.category_view_all_
-                  // button). Defaults (enabled, bottom, default text) match
-                  // what a category with no explicit row gets from the
-                  // database's own COALESCE, so this branch is only ever a
-                  // defensive fallback, not the real default path.
-                  const viewAll = current.mobileViewAllButton;
-                  const showViewAll = viewAll?.enabled ?? true;
-                  const viewAllText = viewAll?.text ?? DEFAULT_VIEW_ALL_TEXT;
-                  const viewAllOnTop = viewAll?.position === "top";
-
-                  // Conditionally rendered, not conditionally hidden — when
-                  // disabled this is simply absent from the tree, so no
-                  // empty row/gap survives (section 7 of the spec).
-                  const viewAllLink = showViewAll ? (
-                    <Link
-                      key="view-all"
-                      href={currentHref}
-                      className={`${ROW} border-b border-border text-sm font-medium text-accent last:border-0`}
-                      onClick={onClose}
-                    >
-                      {viewAllText}
-                    </Link>
-                  ) : null;
-
                   return (
                     <nav className="flex flex-col" aria-label={current.name}>
-                      {viewAllOnTop && viewAllLink}
                       {/* displayChildren, not children — see Header.tsx's
                           mega menu for the same reasoning: this level's
                           canonical children plus anything cross-listed
@@ -287,14 +268,6 @@ function MenuDrawer({
                         <CategoryRow key={child.handle} node={child} thumb={showsThumbs(current.displayChildren)} onDrill={drillInto} onClose={onClose} />
                       ))}
                       {promoLink}
-                      {/* Default position — the last element in the
-                          scrollable flow, so reaching it is exactly the
-                          same "scroll the container to its real bottom"
-                          behavior already verified for the last
-                          subcategory. No fixed/sticky wrapper, no
-                          reserved height: it's a completely normal flex
-                          child like every CategoryRow above it. */}
-                      {!viewAllOnTop && viewAllLink}
                     </nav>
                   );
                 })()}

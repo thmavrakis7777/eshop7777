@@ -140,12 +140,7 @@ export async function saveCategoryAction(formData: FormData): Promise<ActionResu
     // Unlike the mega-menu promo, the mobile "view all" link applies at
     // every depth (any category with children shows one in the drill-down),
     // so this is saved unconditionally — no parentId gate.
-    const viewAllPositionRaw = formData.get("viewAllPosition");
-    await saveCategoryViewAllButton(savedId, {
-      enabled: formData.get("viewAllEnabled") === "on",
-      buttonText: text(formData.get("viewAllButtonText")),
-      position: viewAllPositionRaw === "top" ? "top" : "bottom",
-    });
+    await saveCategoryViewAllButton(savedId, formData.get("viewAllEnabled") === "on");
 
     // Cross-listing (secondary parents) — a plain multi-value checkbox list,
     // so getAll() is the complete desired set the admin just submitted.
