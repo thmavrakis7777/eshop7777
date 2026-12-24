@@ -34,6 +34,12 @@ export function shopToday(): string {
   return isoDate.format(new Date());
 }
 
+/** The last second of a calendar date (YYYY-MM-DD) in Greece, summer or winter time. */
+export function endOfShopDay(date: string): Date {
+  const summer = new Date(`${date}T23:59:59+03:00`);
+  return shopDateString(new Date(summer.getTime() + 3_600_000)) === date ? new Date(`${date}T23:59:59+02:00`) : summer;
+}
+
 /** True for a well-formed YYYY-MM-DD. Cheap guard before it reaches SQL. */
 export function isCalendarDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);

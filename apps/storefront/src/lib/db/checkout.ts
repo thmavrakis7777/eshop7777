@@ -192,7 +192,7 @@ export async function completeOrder(
         is_pickup: boolean; heraklion_only: boolean;
       }[]
     >`SELECT id, name, price_cents, free_over_cents, is_pickup, heraklion_only
-        FROM shop.shipping_method WHERE id = ${cart.shipping_method_id}`;
+        FROM shop.shipping_method WHERE id = ${cart.shipping_method_id} AND is_active`;
     if (!shipping) throw new CheckoutError("Shipping method unavailable", "missing_details");
 
     // Final, authoritative gate before the price is ever charged. The cart
@@ -254,12 +254,18 @@ export async function completeOrder(
     // shelf units first, the rest on order — though today's rule never mixes
     // the two on one line.
     const shelfUnits = new Map<string, number>();
-    for (const item of items) {
-      const [row] = await tx<{ stock_quantity: number; allow_backorder: boolean }[]>`
-        SELECT stock_quantity, allow_backorder FROM shop.product_variant
-         WHERE id = ${item.variant_id}
-           FOR UPDATE`;
-      if (!row || !isQuantityAvailable(item.quantity, row.stock_quantity, row.allow_backorder)) {
+    //
+    // Locked in one fixed order (by id), so two carts holding the same two
+    // products can never each wait for the other. A product or variant hidden
+    // since it was added to the cart is refused, as addItem would refuse it.
+    for (const item of [...items].sort((a, b) => a.variant_id.localeCompare(b.variant_id))) {
+      const [row] = await tx<{ stock_quantity: number; allow_backorder: boolean; is_active: boolean }[]>`
+        SELECT v.stock_quantity, v.allow_backorder, (v.is_active AND p.is_active) AS is_active
+          FROM shop.product_variant v
+          JOIN shop.product p ON p.id = v.product_id
+         WHERE v.id = ${item.variant_id}
+           FOR UPDATE OF v`;
+      if (!row?.is_active || !isQuantityAvailable(item.quantity, row.stock_quantity, row.allow_backorder)) {
         throw new CheckoutError(`Insufficient stock for ${item.sku ?? item.title}`, "insufficient_inventory");
       }
       // On-order units are paid only on delivery (lib/stock.ts). Read from

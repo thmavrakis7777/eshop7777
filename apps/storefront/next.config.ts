@@ -5,7 +5,7 @@ import { buildContentSecurityPolicy } from "./src/lib/content-security-policy";
 import { sentryIngestOrigin } from "./src/lib/observability/sentry-csp";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { buildCategoryQueryRewrites, reservedFirstSegments } from "./src/lib/category-rewrites";
+import { buildCategoryQueryRewrites, buildDynamicListingRewrites, reservedFirstSegments } from "./src/lib/category-rewrites";
 import { CATEGORY_QUERY_KEYS } from "./src/lib/search-params";
 
 // The app's own top-level route folders, read at build time, so the category
@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
   // src/lib/category-rewrites.ts and PAGE_CACHING_SPEC.md (B3).
   async rewrites() {
     return {
-      beforeFiles: [],
+      beforeFiles: buildDynamicListingRewrites(),
       afterFiles: buildCategoryQueryRewrites(CATEGORY_QUERY_KEYS, reservedFirstSegments(appFolderNames)),
       fallback: [],
     };

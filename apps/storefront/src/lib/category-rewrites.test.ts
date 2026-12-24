@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 // @ts-expect-error -- Next ships its compiled copy without type declarations.
 import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
-import { buildCategoryQueryRewrites, reservedFirstSegments } from "@/lib/category-rewrites";
+import { buildCategoryQueryRewrites, buildDynamicListingRewrites, reservedFirstSegments } from "@/lib/category-rewrites";
 import { CATEGORY_QUERY_KEYS } from "@/lib/search-params";
 
 /**
@@ -71,6 +71,18 @@ describe("buildCategoryQueryRewrites", () => {
   it("keeps files and framework paths out", () => {
     expect(rewrite("/sitemap.xml", ["page"])).toBeNull();
     expect(rewrite("/_next/data", ["page"])).toBeNull();
+  });
+});
+
+describe("buildDynamicListingRewrites", () => {
+  it("sends only a sort or page of the three listings to their uncached copy", () => {
+    const listingRules = buildDynamicListingRewrites();
+    for (const path of ["/prosfores", "/best-sellers", "/nea-afiksi"]) {
+      const own = listingRules.filter((r) => r.source === path);
+      expect(own.map((r) => r.has[0].key)).toEqual(["sort", "page"]);
+      expect(own.every((r) => r.destination === `/filtra${path}`)).toBe(true);
+    }
+    expect(listingRules).toHaveLength(6);
   });
 });
 

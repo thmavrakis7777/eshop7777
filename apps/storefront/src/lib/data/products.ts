@@ -21,7 +21,6 @@ import {
   getRelatedProducts as dbGetRelatedProducts,
   getSearchCatalog,
   getSearchSynonymGroups,
-  toneFor,
 } from "@/lib/db/catalog";
 import { expandQueryWithSynonyms } from "@/lib/data/search-management";
 import { buildSearchIndexEntry, rankSearchMatches } from "@/lib/search";
@@ -39,7 +38,7 @@ import type { CategoryFacets, CategoryFilters, GalleryImage, ProductSort } from 
  * `slug`. The translation happens here and nowhere else.
  */
 
-export { toneFor, getProductGallery };
+export { getActiveProductSlugs, getProductGallery };
 export type { CategoryFacets, CategoryFilters, GalleryImage, ProductSort };
 
 export async function getProductsByCategoryHandle(

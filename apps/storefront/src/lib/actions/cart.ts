@@ -6,6 +6,7 @@ import {
   addItem,
   applyDiscount,
   createCart,
+  isActiveCart,
   isCartId,
   removeDiscount,
   removeItem,
@@ -46,7 +47,10 @@ async function getOrCreateCartId(): Promise<string> {
   // A non-uuid value is a leftover Medusa cart id from before the migration —
   // replaced rather than trusted, so a returning shopper silently gets a
   // fresh cart instead of an error.
-  if (isCartId(existing)) return existing;
+  // Only a cart still open for shopping. One already ordered from (on another
+  // device, or when the checkout's answer never arrived) or merged at login
+  // stays in this browser's cookie, and every add used to fail as «έληξε».
+  if (isCartId(existing) && (await isActiveCart(existing))) return existing;
 
   const id = await createCart();
   await setCartIdCookie(id);

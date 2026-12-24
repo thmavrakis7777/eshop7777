@@ -4,7 +4,7 @@ import type { Cart } from "@/lib/types";
 
 export const CART_ID_COOKIE = "cart_id";
 
-export { toAddressSummary, isCartId } from "@/lib/db/cart";
+export { isCartId } from "@/lib/db/cart";
 export type { AddressJson } from "@/lib/db/cart";
 
 /**

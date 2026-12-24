@@ -53,7 +53,7 @@ export type AddressSuggestion = {
 
 export async function getAddressSuggestions(input: string, sessionToken: string): Promise<AddressSuggestion[]> {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey || input.trim().length < 3) return [];
+  if (!apiKey || input.trim().length < 3 || input.length > 200) return [];
 
   // Every call is billable against a real Google Places quota — this is an
   // unauthenticated Server Action, so without a limit a scripted loop could

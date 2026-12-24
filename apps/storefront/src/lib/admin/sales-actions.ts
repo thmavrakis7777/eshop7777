@@ -29,6 +29,7 @@ import {
 import { deleteCustomer, setCustomerActive, setCustomerNoPickup, withdrawMarketingConsent } from "@/lib/admin/customers";
 import { DiscountError, deleteDiscount, getDiscountUsage, saveDiscount, type DiscountUsage } from "@/lib/admin/discounts";
 import type { ActionResult } from "@/lib/admin/catalog-actions";
+import { endOfShopDay, isCalendarDate } from "@/lib/dates";
 import { scheduleRestockNotifications } from "@/lib/stock-notifications";
 
 async function admin() {
@@ -148,9 +149,11 @@ export async function deleteOrderPermanentlyAction(orderId: string): Promise<Act
   }
 
   let orderNumber: number;
+  let restocked: boolean;
   try {
     const deleted = await deleteOrderPermanently(orderId, user.id);
     orderNumber = deleted.orderNumber;
+    restocked = deleted.restocked;
     // Logged before the row disappears from the audit trail's own diff, not
     // after — entity_id has no foreign key to shop.orders (by design, so an
     // audit entry always outlives the row it describes), but the order
@@ -168,6 +171,7 @@ export async function deleteOrderPermanentlyAction(orderId: string): Promise<Act
   revalidatePath("/admin/orders");
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
+  if (restocked) revalidatePath("/", "layout"); // cached product pages show the returned stock
   scheduleRestockNotifications();
   return { ok: true, message: `Η παραγγελία #${orderNumber} διαγράφηκε οριστικά.` };
 }
@@ -525,7 +529,10 @@ export async function saveDiscountAction(formData: FormData): Promise<ActionResu
   }
 
   const startsAt = optionalDate(formData.get("startsAt"));
-  const endsAt = optionalDate(formData.get("endsAt"));
+  // «Λήξη 31/12» means through the end of that day, not its first minutes.
+  const endDate = String(formData.get("endsAt") ?? "").trim();
+  if (endDate && !isCalendarDate(endDate)) return { ok: false, error: "Μη έγκυρη ημερομηνία λήξης." };
+  const endsAt = endDate ? endOfShopDay(endDate).toISOString() : null;
   if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
     return { ok: false, error: "Η ημερομηνία λήξης πρέπει να είναι μετά την έναρξη." };
   }

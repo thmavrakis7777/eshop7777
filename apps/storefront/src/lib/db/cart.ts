@@ -287,6 +287,11 @@ export async function getCartById(cartId: string | undefined | null): Promise<Ca
   }
 }
 
+export async function isActiveCart(cartId: string): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM shop.cart WHERE id = ${cartId} AND status = 'active'`;
+  return rows.length > 0;
+}
+
 export async function createCart(customerId?: string | null): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
     INSERT INTO shop.cart (customer_id) VALUES (${customerId ?? null}) RETURNING id`;
@@ -323,7 +328,10 @@ export async function mergeGuestCartIntoCustomer(customerId: string, guestCartId
   }
 
   const guestItems = await sql<{ variant_id: string; quantity: number }[]>`
-    SELECT variant_id, quantity FROM shop.cart_item WHERE cart_id = ${guestCartId}`;
+    SELECT i.variant_id, i.quantity
+      FROM shop.cart_item i
+      JOIN shop.cart c ON c.id = i.cart_id AND c.status = 'active' -- never re-add an ordered cart's items
+     WHERE i.cart_id = ${guestCartId}`;
 
   for (const item of guestItems) {
     try {

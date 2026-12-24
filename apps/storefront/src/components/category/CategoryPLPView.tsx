@@ -194,7 +194,7 @@ export async function CategoryPLPView({
                 defaultLabel={
                   source.type === "category" || source.type === "best-sellers" ? "Προεπιλογή" : undefined
                 }
-                categoryListing={source.type === "category"}
+                hasCachedPage={["category", "sale", "best-sellers", "new-arrivals"].includes(source.type)}
               />
             )}
           </div>

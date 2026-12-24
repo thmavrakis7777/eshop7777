@@ -9,7 +9,7 @@ import type { Product } from "@/lib/types";
 // data — same pattern as fetchRecentlyViewedProducts, since wishlist
 // handles aren't known until the browser reads them.
 export async function fetchWishlistProducts(handles: string[]): Promise<Product[]> {
-  return getProductsByHandles(handles);
+  return getProductsByHandles(handles.slice(0, 100)); // the list comes from the browser: bound it
 }
 
 /** Logged-in customer's server-side wishlist, or [] for a guest. */
@@ -49,5 +49,5 @@ export async function toggleWishlistItemAction(
 export async function mergeWishlistOnLoginAction(guestHandles: string[]): Promise<string[]> {
   const customerId = await getCustomerId();
   if (!customerId) return guestHandles;
-  return mergeWishlistHandles(customerId, guestHandles);
+  return mergeWishlistHandles(customerId, guestHandles.slice(0, 100));
 }

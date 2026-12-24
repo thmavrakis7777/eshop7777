@@ -7,5 +7,5 @@ import type { Product } from "@/lib/types";
 // Medusa product data — recently-viewed handles can't be resolved in a
 // Server Component since they're not known until the browser reads them.
 export async function fetchRecentlyViewedProducts(handles: string[]): Promise<Product[]> {
-  return getProductsByHandles(handles);
+  return getProductsByHandles(handles.slice(0, 100));
 }

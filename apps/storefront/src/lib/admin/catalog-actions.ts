@@ -18,6 +18,7 @@ import {
   deleteProductImage,
   deleteVariant,
   findProductByInternalCode,
+  getProductPickerRows,
   getProductTitle,
   listProducts,
   otherProductsWithEan,
@@ -86,12 +87,13 @@ export async function resolveProductTitlesAction(slugs: string[]): Promise<Produ
     return [];
   }
   if (slugs.length === 0) return [];
-  const { products } = await listProducts({ perPage: 100 });
-  const bySlug = new Map(products.map((p) => [p.slug, p]));
+  // By slug, not from the product list: that is capped at 100 rows, so an
+  // older pick went missing here and was dropped on the next save.
+  const bySlug = new Map((await getProductPickerRows(slugs)).map((p) => [p.slug, p]));
   // Preserve the caller's order — it's the display order the owner chose.
   return slugs.flatMap((slug) => {
     const p = bySlug.get(slug);
-    return p ? [{ slug: p.slug, title: p.title, categoryName: p.categoryName }] : [];
+    return p ? [p] : [];
   });
 }
 
@@ -578,6 +580,7 @@ export async function deleteVariantAction(productId: string, variantId: string):
     return { ok: false, error: mapError(err) };
   }
   revalidatePath(`/admin/products/${productId}`);
+  revalidatePath("/", "layout");
   updateTag(SEARCH_CACHE_TAG);
   updateTag(META_FEED_CACHE_TAG);
   return { ok: true, message: "Η παραλλαγή διαγράφηκε." };

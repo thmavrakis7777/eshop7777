@@ -3,7 +3,8 @@
 import { cookies } from "next/headers";
 import { revalidatePath, updateTag } from "next/cache";
 import { getListingPathsForProducts } from "@/lib/data/categories";
-import { SEARCH_CACHE_TAG } from "@/lib/db/catalog";
+import { SEARCH_STOCK_CACHE_TAG } from "@/lib/db/catalog";
+import { DYNAMIC_LISTING_PATHS } from "@/lib/dynamic-listings";
 import {
   CartError,
   isCartId,
@@ -16,6 +17,7 @@ import { CheckoutError, completeOrder, setOrderSource } from "@/lib/db/checkout"
 import { normalizeTrafficSource } from "@/lib/traffic-source";
 import { CART_ID_COOKIE, getCart } from "@/lib/data/cart";
 import { getCustomerId } from "@/lib/data/customer";
+import { checkRateLimit, rateLimitKey } from "@/lib/auth/session";
 import { getShippingOptionsForCart } from "@/lib/data/checkout";
 import { sendOrderConfirmationEmail, sendOwnerOrderNotificationEmail } from "@/lib/email/send";
 import { getOrderForEmail, markConfirmationEmailSent } from "@/lib/db/order-email";
@@ -213,6 +215,10 @@ export async function completeCheckoutAction(
 ): Promise<CheckoutCompleteResult> {
   const cartId = await requireCartId();
   if (!cartId) return { ok: false, error: EXPIRED };
+  // Each order reserves stock and sends emails; far above any real shopper.
+  if (!(await checkRateLimit(await rateLimitKey("checkout-complete"), 20, 3600))) {
+    return { ok: false, error: "Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά σε λίγο." };
+  }
 
   const customerId = await getCustomerId();
   // Read before completeOrder consumes the cart: the product pages this
@@ -241,14 +247,15 @@ export async function completeCheckoutAction(
   // Revalidating the whole layout here, as before, would now discard every
   // cached page of the shop on each order (PAGE_CACHING_SPEC.md). Only what
   // shows the sold products is refreshed: their own pages, every category
-  // grid that lists them, the homepage, and the search/filter data, so a
+  // grid that lists them, the sale/best-sellers/new listings, the homepage, and the search results' stock, so a
   // product that just sold out stops showing as available everywhere.
   // Checkout re-checks stock live either way, so nothing can be oversold.
   for (const handle of soldProductHandles) revalidatePath(`/proionta/${handle}`);
   try {
     for (const path of await getListingPathsForProducts(soldProductHandles)) revalidatePath(path);
+    for (const path of DYNAMIC_LISTING_PATHS) revalidatePath(path);
     revalidatePath("/");
-    updateTag(SEARCH_CACHE_TAG);
+    updateTag(SEARCH_STOCK_CACHE_TAG);
   } catch (err) {
     // The order is placed; a failed refresh only delays what grids show.
     console.error("[checkout] LISTING_REVALIDATE_FAILED", { orderId: order.id, error: String(err) });

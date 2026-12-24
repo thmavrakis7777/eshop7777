@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin, auditLog } from "@/lib/admin/auth";
+import { isSafeRedirectPath } from "@/lib/checkout-validation";
 import {
   deleteNavItem,
   moveNavItem,
@@ -59,7 +60,7 @@ const colour = (v: FormDataEntryValue | null): string | null => {
  */
 function safeCustomHref(raw: string): string | null {
   const s = raw.trim();
-  if (s.startsWith("/") && !s.startsWith("//")) return s;
+  if (isSafeRedirectPath(s)) return s;
   try {
     const u = new URL(s);
     return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;

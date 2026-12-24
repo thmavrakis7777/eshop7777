@@ -84,9 +84,8 @@ export async function savePaymentMethodAction(formData: FormData): Promise<Actio
     return { ok: false, error: mapError(err) };
   }
 
+  // No storefront purge: only checkout shows these, and it reads them live.
   revalidatePath("/admin/settings/payments");
-  // Checkout reads these live, so the storefront must see the change.
-  revalidatePath("/", "layout");
   return { ok: true, message: "Ο τρόπος πληρωμής ενημερώθηκε." };
 }
 
@@ -262,7 +261,6 @@ export async function saveSynonymAction(formData: FormData): Promise<ActionResul
     return { ok: false, error: mapError(err) };
   }
   revalidatePath("/admin/settings/search");
-  revalidatePath("/", "layout");
   updateTag(SEARCH_CACHE_TAG);
   return { ok: true, message: "Η ομάδα συνωνύμων αποθηκεύτηκε." };
 }
@@ -281,7 +279,6 @@ export async function deleteSynonymAction(id: string): Promise<ActionResult> {
     return { ok: false, error: mapError(err) };
   }
   revalidatePath("/admin/settings/search");
-  revalidatePath("/", "layout");
   updateTag(SEARCH_CACHE_TAG);
   return { ok: true, message: "Η ομάδα διαγράφηκε." };
 }

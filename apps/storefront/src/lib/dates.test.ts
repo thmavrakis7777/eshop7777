@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { daysSince } from "./dates";
+import { daysSince, endOfShopDay } from "./dates";
 
 // QA-012: the admin product editor showed "Δημιουργήθηκε πριν -1 ημέρες" for
 // a just-created product. Root cause: Math.floor() on a diff that can be
@@ -51,5 +51,14 @@ describe("daysSince", () => {
   it("30 days ago is 30 days old", () => {
     const createdAt = new Date(NOW.getTime() - 30 * 86_400_000).toISOString();
     expect(daysSince(createdAt)).toBe(30);
+  });
+});
+
+describe("endOfShopDay", () => {
+  it("is the last second of the day in Greece, in winter, summer and on clock-change days", () => {
+    expect(endOfShopDay("2026-12-31").toISOString()).toBe("2026-12-31T21:59:59.000Z");
+    expect(endOfShopDay("2026-07-15").toISOString()).toBe("2026-07-15T20:59:59.000Z");
+    expect(endOfShopDay("2026-03-29").toISOString()).toBe("2026-03-29T20:59:59.000Z");
+    expect(endOfShopDay("2026-10-25").toISOString()).toBe("2026-10-25T21:59:59.000Z");
   });
 });

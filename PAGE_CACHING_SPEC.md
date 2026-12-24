@@ -140,3 +140,13 @@ most visitors open, becomes an ISR page. Visible URLs don't change.
   /anazitisi, and the listings that read sort/page directly (/nea-afiksi,
   /prosfores, /best-sellers, /syllogi/*, /journal lists). Same rewrite trick
   can be applied to them later if usage shows they matter.
+
+## Update 2026-12-24
+
+- `/prosfores`, `/best-sellers` and `/nea-afiksi` are cached too. A URL with
+  `sort` or `page` goes to `/filtra/prosfores` etc. through `beforeFiles`
+  rewrites (fixed routes are answered before `afterFiles` is checked).
+- Product pages are rendered during the deploy instead of on first visit, so
+  a crawl right after a deploy no longer hits the database once per product.
+- An order refreshes `SEARCH_STOCK_CACHE_TAG`, not `SEARCH_CACHE_TAG`, which
+  marked every product and category page stale.

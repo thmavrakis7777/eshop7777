@@ -9,6 +9,10 @@ import type { Product, ProductCharacteristics, Tone } from "@/lib/types";
 // Invalidated by product saves/deletes (catalog-actions.ts) and search
 // synonym saves/deletes (settings-actions.ts).
 export const SEARCH_CACHE_TAG = "search-catalog";
+// Invalidated by an order: the search results' stock, and nothing else.
+// SEARCH_CACHE_TAG also marks every product and category page (slug list,
+// filter bounds), so using it there re-rendered the whole shop per sale.
+export const SEARCH_STOCK_CACHE_TAG = "search-stock";
 
 /**
  * Every catalog read, as SQL. Replaces the HTTP round trips to Medusa's
@@ -520,7 +524,8 @@ export async function getProductsByCategorySlug(
 // lib/admin/taxonomy-actions.ts), which invalidate the Meta feed tag but not
 // this one directly; they do revalidate the whole storefront layout, which
 // marks this entry stale for every page that reads it (soft path tags), and
-// an order refreshes the tag itself (lib/actions/checkout.ts). It only feeds
+// an order does the same for the listings that show what it sold
+// (lib/actions/checkout.ts). It only feeds
 // filter-UI bounds, never stock/checkout authorization, which is always
 // re-checked live in lib/stock.ts and completeOrder.
 export const getCategoryFilterFacets = unstable_cache(
@@ -1018,7 +1023,7 @@ const getCachedSearchCatalog = unstable_cache(
     };
   },
   ["search-catalog"],
-  { revalidate: STOREFRONT_DATA_REVALIDATE, tags: [SEARCH_CACHE_TAG] }
+  { revalidate: STOREFRONT_DATA_REVALIDATE, tags: [SEARCH_CACHE_TAG, SEARCH_STOCK_CACHE_TAG] }
 );
 
 export async function getSearchCatalog(): Promise<{

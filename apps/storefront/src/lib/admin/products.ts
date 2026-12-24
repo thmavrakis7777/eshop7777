@@ -896,6 +896,17 @@ export async function getLengthStepCm(productId: string): Promise<number | null>
   return row?.length_step_cm ?? null;
 }
 
+/** The product picker's rows for already chosen slugs, in no particular order. */
+export async function getProductPickerRows(
+  slugs: string[]
+): Promise<{ slug: string; title: string; categoryName: string | null }[]> {
+  return sql<{ slug: string; title: string; categoryName: string | null }[]>`
+    SELECT p.slug, p.title, c.name AS "categoryName"
+      FROM shop.product p
+      LEFT JOIN shop.category c ON c.id = p.category_id
+     WHERE p.slug = ANY(${slugs})`;
+}
+
 export async function deleteVariant(productId: string, variantId: string): Promise<void> {
   const [{ count }] = await sql<{ count: number }[]>`
     SELECT COUNT(*)::int AS count FROM shop.product_variant WHERE product_id = ${productId}`;

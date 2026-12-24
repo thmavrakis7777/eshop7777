@@ -105,6 +105,14 @@ export function parseSort(value: string | string[] | undefined): ProductSort {
   return (VALID_SORTS as string[]).includes(raw ?? "") ? (raw as ProductSort) : "newest";
 }
 
+// Far longer than any real product name or code; bounds the work a hand-built
+// request can ask the fuzzy matcher to do.
+export const MAX_SEARCH_QUERY_LENGTH = 100;
+
+export function parseSearchQuery(value: string | string[] | undefined): string {
+  return (firstOf(value) ?? "").trim().slice(0, MAX_SEARCH_QUERY_LENGTH);
+}
+
 export function parsePage(value: string | string[] | undefined): number {
   const raw = Array.isArray(value) ? value[0] : value;
   const n = Number(raw);

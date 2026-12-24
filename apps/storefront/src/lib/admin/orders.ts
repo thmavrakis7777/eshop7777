@@ -393,13 +393,14 @@ const RESTORE_STOCK_STATUSES: OrderStatus[] = ["pending", "confirmed", "processi
 export async function deleteOrderPermanently(
   orderId: string,
   adminUserId: string
-): Promise<{ orderNumber: number; email: string; totalCents: number }> {
+): Promise<{ orderNumber: number; email: string; totalCents: number; restocked: boolean }> {
   return transaction(async (tx) => {
     const [order] = await tx<{ order_number: number; email: string; total_cents: number; status: OrderStatus }[]>`
       SELECT order_number, email, total_cents, status FROM shop.orders WHERE id = ${orderId} FOR UPDATE`;
     if (!order) throw new OrderError("Order not found", "not_found");
 
-    if (RESTORE_STOCK_STATUSES.includes(order.status)) {
+    const restocked = RESTORE_STOCK_STATUSES.includes(order.status);
+    if (restocked) {
       // Only the units that came off the shelf go back. On-order units
       // («Κατόπιν παραγγελίας», backordered_quantity) were never in stock.
       const items = await tx<{ variant_id: string | null; quantity: number }[]>`
@@ -421,7 +422,7 @@ export async function deleteOrderPermanently(
 
     await tx`DELETE FROM shop.orders WHERE id = ${orderId}`;
 
-    return { orderNumber: order.order_number, email: order.email, totalCents: order.total_cents };
+    return { orderNumber: order.order_number, email: order.email, totalCents: order.total_cents, restocked };
   });
 }
 

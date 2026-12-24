@@ -19,15 +19,15 @@ const OPTIONS: Array<{ value: ProductSort; label: string }> = [
 export function SortControl({
   current,
   defaultLabel,
-  categoryListing = false,
+  hasCachedPage = false,
 }: {
   current: ProductSort;
   defaultLabel?: string;
   /**
-   * A category page: the sorted view goes to /filtra/… (lib/filtered-url.ts),
+   * A category, sale, best-sellers or new-arrivals page: the sorted view goes to /filtra/… (lib/filtered-url.ts),
    * or the client router would keep showing the cached, unsorted page.
    */
-  categoryListing?: boolean;
+  hasCachedPage?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -39,7 +39,7 @@ export function SortControl({
     // Stay at the products, like a filter change (lib/scroll-to-products.ts).
     markScrollToProducts();
     router.push(
-      categoryListing ? categoryListingUrl(categoryPathOf(pathname), params) : `${pathname}?${params.toString()}`,
+      hasCachedPage ? categoryListingUrl(categoryPathOf(pathname), params) : `${pathname}?${params.toString()}`,
       { scroll: false }
     );
   }

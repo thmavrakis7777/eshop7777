@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchProducts } from "@/lib/data/products";
+import { parseSearchQuery } from "@/lib/search-params";
 
 /**
  * The header search box's live suggestions: GET /api/search?q=…
@@ -21,12 +22,9 @@ import { searchProducts } from "@/lib/data/products";
  */
 
 const PREVIEW_LIMIT = 6;
-// Far longer than any real product name or code; bounds the work a
-// hand-built request can ask the fuzzy matcher to do.
-const MAX_QUERY_LENGTH = 100;
 
 export async function GET(request: NextRequest) {
-  const query = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY_LENGTH);
+  const query = parseSearchQuery(request.nextUrl.searchParams.get("q") ?? undefined);
   const { products } = await searchProducts(query, { limit: PREVIEW_LIMIT });
   return NextResponse.json(products, { headers: { "Cache-Control": "no-store" } });
 }

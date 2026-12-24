@@ -28,6 +28,12 @@ describe("isSafeRedirectPath", () => {
     expect(isSafeRedirectPath("//evil.example.com")).toBe(false);
   });
 
+  it("rejects a backslash or control character — browsers turn these into '//'", () => {
+    expect(isSafeRedirectPath("/\\evil.example.com")).toBe(false);
+    expect(isSafeRedirectPath("/\t/evil.example.com")).toBe(false);
+    expect(isSafeRedirectPath("/\n/evil.example.com")).toBe(false);
+  });
+
   it("rejects a path with no leading slash", () => {
     expect(isSafeRedirectPath("logariasmos")).toBe(false);
   });

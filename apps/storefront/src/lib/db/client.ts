@@ -139,7 +139,3 @@ export type Tx = postgres.TransactionSql<Record<string, never>>;
 export function transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return sql.begin(fn as (tx: Tx) => Promise<T>) as Promise<T>;
 }
-
-/** Money helpers — cents are the only representation that crosses the DB boundary. */
-export const toCents = (euros: number): number => Math.round(euros * 100);
-export const fromCents = (cents: number): number => cents / 100;

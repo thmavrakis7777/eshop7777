@@ -43,7 +43,9 @@ export function isValidPassword(value: string): boolean {
 // links, minus that function's extra allowance for legitimate external URLs,
 // which a post-login redirect must never follow.
 export function isSafeRedirectPath(value: string | null | undefined): value is string {
-  return !!value && value.startsWith("/") && !value.startsWith("//");
+  // Browsers read "\\" as "/" and drop tabs/newlines, so "/\\evil.com" and
+  // "/<tab>/evil.com" leave the site exactly like "//evil.com" does.
+  return !!value && value.startsWith("/") && !value.startsWith("//") && !/[\\\u0000-\u001f]/.test(value);
 }
 
 // Carries a post-login destination across the login ↔ register links, so a

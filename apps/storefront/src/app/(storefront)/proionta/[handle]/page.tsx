@@ -23,7 +23,7 @@ import { ProductGallery } from "@/components/product/ProductGallery";
 import { Stars } from "@/components/ui/Stars";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { categoryPathHref, getCategoryTrail } from "@/lib/data/categories";
-import { getProductByCode, getProductByHandle, getProductGallery, getRelatedProducts } from "@/lib/data/products";
+import { getActiveProductSlugs, getProductByCode, getProductByHandle, getProductGallery, getRelatedProducts } from "@/lib/data/products";
 import { companionCodesFor } from "@/lib/bought-together";
 import type { Product } from "@/lib/types";
 import { getProductExtra } from "@/lib/data/product-extras";
@@ -58,8 +58,11 @@ async function RelatedProducts({ product }: { product: Product }) {
 type Props = { params: Promise<{ handle: string }> };
 
 /**
- * Cached for everyone (ISR), rendered on a product's first visit and reused
- * after (PAGE_CACHING_SPEC.md). Nothing per-visitor is rendered here: the
+ * Cached for everyone (ISR) and rendered for every active product during the
+ * deploy (PAGE_CACHING_SPEC.md); a product added later renders on its first
+ * visit. It used to be first visit for all of them, so a crawler opening many
+ * products at once right after a deploy filled the database's 40 connection
+ * slots and got error pages (2026-12-20). Nothing per-visitor is rendered here: the
  * cart, wishlist and recently-viewed all fill in on the client. A product
  * save in the dashboard refreshes this page at once, and a placed order
  * refreshes the pages of the products it sold (completeCheckoutAction), so
@@ -68,7 +71,7 @@ type Props = { params: Promise<{ handle: string }> };
 export const revalidate = 86400;
 
 export async function generateStaticParams(): Promise<{ handle: string }[]> {
-  return [];
+  return (await getActiveProductSlugs()).map((handle) => ({ handle }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

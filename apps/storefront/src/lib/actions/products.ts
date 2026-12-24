@@ -10,6 +10,7 @@ import {
   type CategoryFilters,
   type ProductSort,
 } from "@/lib/data/products";
+import { parseSearchQuery } from "@/lib/search-params";
 import type { Product } from "@/lib/types";
 
 // Thin per-listing-type wrappers around the existing data adapters, called
@@ -82,5 +83,5 @@ export async function loadMoreSearchProductsAction(
   offset: number,
   limit: number
 ): Promise<{ products: Product[]; count: number }> {
-  return searchProducts(query, { offset: clampOffset(offset), limit: clampLimit(limit) });
+  return searchProducts(parseSearchQuery(query), { offset: clampOffset(offset), limit: clampLimit(limit) });
 }

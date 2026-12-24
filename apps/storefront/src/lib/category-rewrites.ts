@@ -23,6 +23,7 @@
  *
  * Dependency-free on purpose: next.config.ts imports it.
  */
+import { DYNAMIC_LISTING_PATHS } from "./dynamic-listings";
 
 type Rewrite = {
   source: string;
@@ -53,6 +54,21 @@ export function buildCategoryQueryRewrites(
   // One rule per depth and key: `has` matches a single key, and a URL with
   // any one of them must be rewritten. The rewrite keeps the query string.
   return depths.flatMap((d) => queryKeys.map((key) => ({ ...d, has: [{ type: "query" as const, key }] })));
+}
+
+/**
+ * The same split for /prosfores, /best-sellers and /nea-afiksi. These go in
+ * `beforeFiles`: they are fixed routes, which Next answers before it looks at
+ * `afterFiles`, so a rule there would never run.
+ */
+export function buildDynamicListingRewrites(): Rewrite[] {
+  return DYNAMIC_LISTING_PATHS.flatMap((path) =>
+    ["sort", "page"].map((key) => ({
+      source: path,
+      destination: `/filtra${path}`,
+      has: [{ type: "query" as const, key }],
+    }))
+  );
 }
 
 /**
