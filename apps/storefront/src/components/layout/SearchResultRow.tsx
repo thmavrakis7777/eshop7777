@@ -2,7 +2,7 @@
 
 import Link from "@/components/ui/Link";
 import type { Product } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { discountPercent, formatPrice } from "@/lib/format";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { PlusIcon } from "@/components/ui/Icons";
 import { useQuickAdd } from "@/lib/hooks/use-quick-add";
@@ -29,6 +29,7 @@ export function SearchResultRow({
   onNavigate: () => void;
 }) {
   const { hasSingleVariant, isOutOfStock, isPending, error, quickAdd } = useQuickAdd(product);
+  const discount = discountPercent(product.price, product.compareAtPrice);
 
   return (
     // Borders here, not divide-y on the list: from lg up the list is two
@@ -62,21 +63,30 @@ export function SearchResultRow({
               third larger than before. `sizes` tracks the same two widths —
               a stale hint would have next/image serving a 44px-wide source
               into an 80px box. */}
-          <div className="h-14 w-14 shrink-0 sm:h-20 sm:w-20">
+          <div className="relative h-14 w-14 shrink-0 sm:h-20 sm:w-20">
             <ProductImage
               imageUrl={product.imageUrl}
               label={product.title}
               tone={product.placeholderTone}
               sizes="(min-width: 640px) 80px, 56px"
             />
+            {/* On the photo, not beside the price: that line has no width to
+                spare on a phone. */}
+            {discount !== null && (
+              <span className="absolute -left-1 -top-1 rounded-sm bg-accent px-1 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white">
+                -{discount}%
+              </span>
+            )}
           </div>
           <span className="flex min-w-0 flex-col gap-0.5">
             {/* line-clamp-2, not truncate: the taller row now has space for a
                 second line, and a long Greek product name cut off after one
                 was routinely losing the words that distinguish it from its
                 neighbours (size, material, set count). Still bounded, so one
-                verbose title cannot stretch the row without limit. */}
-            <span className="line-clamp-2 text-sm text-ink">{product.title}</span>
+                verbose title cannot stretch the row without limit. Four on a
+                phone, where the column is ~110px: at two, every stove read
+                «Καμινέτο Υγραερίου…» and only the code told them apart. */}
+            <span className="line-clamp-4 text-sm leading-snug text-ink sm:line-clamp-2">{product.title}</span>
             {error ? (
               <span role="alert" className="truncate text-xs text-danger">
                 {error}

@@ -998,44 +998,62 @@ export async function getCartCrossSell(cartProductSlugs: string[], limit = 4): P
 const getCachedSearchCatalog = unstable_cache(
   async (): Promise<{
     products: Product[];
-    categoryNames: Array<[string, string]>;
+    categoryNames: Array<[string, string[]]>;
     boostedIds: string[];
+    // Ticked best sellers, in the owner's order.
+    bestSellerIds: string[];
   }> => {
+    // category_names: the product's own category, then every one above it, so
+    // "κήπος" finds what is filed under «Γλαστροθήκες».
     const rows = (await sql`
-      SELECT ${productFields}, p.is_search_boosted, c.name AS category_name
+      SELECT ${productFields}, p.is_search_boosted,
+             (WITH RECURSIVE up AS (
+                SELECT a.name, a.parent_id, 1 AS depth FROM shop.category a WHERE a.id = c.id
+                UNION ALL
+                SELECT b.name, b.parent_id, up.depth + 1 FROM shop.category b JOIN up ON b.id = up.parent_id
+              ) SELECT json_agg(up.name ORDER BY up.depth) FROM up) AS category_names
         FROM shop.product p
         LEFT JOIN shop.category c ON c.id = p.category_id
        WHERE p.is_active AND NOT p.hide_from_search
-    `) as unknown as Array<ProductRow & { is_search_boosted: boolean; category_name: string | null }>;
+    `) as unknown as Array<ProductRow & { is_search_boosted: boolean; category_names: string[] | null }>;
 
-    const categoryNames: Array<[string, string]> = [];
+    const categoryNames: Array<[string, string[]]> = [];
     const boostedIds: string[] = [];
     for (const r of rows) {
-      if (r.category_slug && r.category_name) categoryNames.push([r.category_slug, r.category_name]);
+      if (r.category_slug && r.category_names) categoryNames.push([r.category_slug, r.category_names]);
       if (r.is_search_boosted) boostedIds.push(r.id);
     }
+
+    const bestSellers = await sql<{ id: string }[]>`
+      SELECT p.id FROM shop.product p
+       WHERE p.is_active AND p.is_best_seller AND NOT p.hide_from_search
+       ORDER BY p.best_seller_position ASC NULLS LAST, p.title COLLATE "el-GR-x-icu"
+    `;
 
     const newArrivalWindowDays = await getNewArrivalWindowDays();
     return {
       products: rows.map((r) => toDomainProduct(r, newArrivalWindowDays)),
+      bestSellerIds: bestSellers.map((r) => r.id),
       categoryNames,
       boostedIds,
     };
   },
-  ["search-catalog"],
+  ["search-catalog-v3"],
   { revalidate: STOREFRONT_DATA_REVALIDATE, tags: [SEARCH_CACHE_TAG, SEARCH_STOCK_CACHE_TAG] }
 );
 
 export async function getSearchCatalog(): Promise<{
   products: Product[];
-  categoryNamesBySlug: Map<string, string>;
+  categoryNamesBySlug: Map<string, string[]>;
   boosted: Set<string>;
+  bestSellerRank: Map<string, number>;
 }> {
   const cached = await getCachedSearchCatalog();
   return {
     products: cached.products,
     categoryNamesBySlug: new Map(cached.categoryNames),
     boosted: new Set(cached.boostedIds),
+    bestSellerRank: new Map(cached.bestSellerIds.map((id, i) => [id, i])),
   };
 }
 
@@ -1046,7 +1064,7 @@ export const getSearchSynonymGroups = unstable_cache(
       r.terms.split(",").map((t) => t.trim()).filter(Boolean)
     ).filter((g) => g.length > 1);
   },
-  ["search-synonyms"],
+  ["search-synonyms-v2"],
   { revalidate: STOREFRONT_DATA_REVALIDATE, tags: [SEARCH_CACHE_TAG] }
 );
 

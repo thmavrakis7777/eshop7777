@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { SearchIcon } from "@/components/ui/Icons";
 import { SearchResultRow } from "@/components/layout/SearchResultRow";
+import { SearchCallUs, SuggestedProducts } from "@/components/layout/SearchSuggestions";
 import { normalizeSearchText } from "@/lib/search";
 
 const MIN_QUERY_LENGTH = 2;
@@ -20,10 +21,11 @@ const LISTBOX_ID = "search-listbox";
 // Combobox keyboard pattern mirrors AddressAutocomplete.tsx (role, virtual
 // aria-activedescendant navigation via arrow keys, real Tab flow into each
 // row's own focusable controls) rather than inventing a new one.
-export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
+export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => void; phone?: string | null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Product[]>([]);
+  const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -108,6 +110,17 @@ export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
     };
   }, [trimmedQuery, belowMinLength]);
 
+  // Best sellers for the empty box and for "nothing found". Only when the
+  // panel opens, never on page load; without them the box works as before.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/search", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((products: Product[]) => setSuggestions(products))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   // Closes on outside click — same pattern as AddressAutocomplete, and the
   // same real usability bar: a results list that stays open after the
   // customer clicks elsewhere in the page is a genuine nit, not a nice-to-have.
@@ -188,7 +201,7 @@ export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => results.length > 0 && setIsOpen(true)}
-          placeholder="Αναζήτησε π.χ. τηγάνι, κατσαρόλα, ή κωδικό προϊόντος..."
+          placeholder="Τι ψάχνετε; π.χ. καμινέτο ή κωδικό"
           className="w-full bg-transparent text-sm outline-none placeholder:text-ink-muted"
           autoFocus
           autoComplete="off"
@@ -210,6 +223,12 @@ export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
             : `${results.length} αποτελέσματα αναζήτησης.`
           : ""}
       </p>
+
+      {belowMinLength && suggestions.length > 0 && (
+        <div className="mt-3 max-h-[60svh] overflow-y-auto overscroll-contain">
+          <SuggestedProducts products={suggestions} onNavigate={() => onNavigate?.()} />
+        </div>
+      )}
 
       {showDropdown && (
         <div
@@ -254,12 +273,19 @@ export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
               ))}
             </div>
           ) : showNoResults ? (
-            <div className="px-4 py-5 text-center">
-              <p className="text-sm text-ink">Δεν βρήκαμε προϊόντα για «{trimmedQuery}»</p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Δοκιμάστε διαφορετική αναζήτηση ή ελέγξτε την ορθογραφία.
-              </p>
-            </div>
+            <>
+              <div className="px-2 pb-3 pt-5 text-center">
+                <p className="text-sm text-ink">Δεν βρήκαμε προϊόντα για «{trimmedQuery}»</p>
+                <SearchCallUs phone={phone} />
+              </div>
+              <SuggestedProducts
+                products={suggestions}
+                onNavigate={() => {
+                  setIsOpen(false);
+                  onNavigate?.();
+                }}
+              />
+            </>
           ) : (
             <>
               {/* Two columns from lg up: the panel is as wide as the search

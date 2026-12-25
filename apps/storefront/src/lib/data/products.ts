@@ -23,7 +23,7 @@ import {
   getSearchSynonymGroups,
 } from "@/lib/db/catalog";
 import { expandQueryWithSynonyms } from "@/lib/data/search-management";
-import { buildSearchIndexEntry, rankSearchMatches } from "@/lib/search";
+import { buildSearchIndexEntry, normalizeSearchText, rankSearchMatches, searchPriority } from "@/lib/search";
 import type { Product } from "@/lib/types";
 import type { CategoryFacets, CategoryFilters, GalleryImage, ProductSort } from "@/lib/db/catalog";
 
@@ -168,7 +168,7 @@ export async function searchProducts(
   if (!trimmed) return { products: [], count: 0 };
 
   const { limit = 24, offset = 0 } = opts;
-  const [{ products, categoryNamesBySlug, boosted }, synonymGroups] = await Promise.all([
+  const [{ products, categoryNamesBySlug, boosted, bestSellerRank }, synonymGroups] = await Promise.all([
     getSearchCatalog(),
     getSearchSynonymGroups(),
   ]);
@@ -179,18 +179,41 @@ export async function searchProducts(
     products.map((product) => {
       // Real Greek display names ("Τηγάνια"), not the Latin URL slug — the
       // slug would never match a Greek-language query.
-      const categoryName = categoryNamesBySlug.get(product.categoryHandle);
       const entry = buildSearchIndexEntry({
         title: product.title,
         skus: product.variants.map((v) => v.code),
-        categoryNames: categoryName ? [categoryName] : [],
+        categoryNames: categoryNamesBySlug.get(product.categoryHandle) ?? [],
         brand: product.brand,
       });
-      return { entry, item: product, tieBreak: entry.normalizedTitle, isBoosted: boosted.has(product.id) };
+      return {
+        entry,
+        item: product,
+        tieBreak: entry.normalizedTitle,
+        isBoosted: boosted.has(product.id),
+        priority: searchPriority(product, bestSellerRank.get(product.id)),
+      };
     })
   );
 
   return { products: ranked.slice(offset, offset + limit), count: ranked.length };
+}
+
+/**
+ * What the search offers before anything is typed and when nothing matched:
+ * the owner's best sellers that can be bought now, one per kind (the title's
+ * first word) so four pot stands don't fill the list. Read from the same cached
+ * catalogue as the search itself, so it costs no query of its own.
+ */
+export async function getSearchSuggestions(limit = 4): Promise<Product[]> {
+  const { products, bestSellerRank } = await getSearchCatalog();
+  const priority = (p: Product) => searchPriority(p, bestSellerRank.get(p.id));
+  const seenKinds = new Set<string>();
+  const kind = (p: Product) => normalizeSearchText(p.title).split(" ")[0];
+  return products
+    .filter((p) => p.isAvailable && bestSellerRank.has(p.id))
+    .sort((a, b) => priority(a) - priority(b))
+    .filter((p) => !seenKinds.has(kind(p)) && seenKinds.add(kind(p)))
+    .slice(0, limit);
 }
 
 export async function getAllProductHandles(): Promise<{ handle: string; updatedAt: string }[]> {

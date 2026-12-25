@@ -716,7 +716,7 @@ export function Header({
           className="absolute inset-x-0 top-full border-t border-border bg-bg text-ink shadow-lg"
         >
           <div className="container-shell py-4">
-            <SearchBox onNavigate={() => setSearchOpen(false)} />
+            <SearchBox onNavigate={() => setSearchOpen(false)} phone={contact.phone} />
           </div>
         </div>
       )}

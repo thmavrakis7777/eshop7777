@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchProducts } from "@/lib/data/products";
+import { getSearchSuggestions, searchProducts } from "@/lib/data/products";
 import { parseSearchQuery } from "@/lib/search-params";
 
 /**
@@ -14,6 +14,9 @@ import { parseSearchQuery } from "@/lib/search-params";
  * Same searchProducts as the /anazitisi page, so the same ranking,
  * synonyms and boost/hide rules — only the first six results.
  *
+ * Without a query it answers with the best sellers the empty search box
+ * shows (getSearchSuggestions).
+ *
  * `no-store`, deliberately: nothing is cached beyond the 60 s search
  * catalogue searchProducts already reads, which every dashboard product
  * save refreshes at once (updateTag(SEARCH_CACHE_TAG)). A CDN cache here
@@ -25,6 +28,8 @@ const PREVIEW_LIMIT = 6;
 
 export async function GET(request: NextRequest) {
   const query = parseSearchQuery(request.nextUrl.searchParams.get("q") ?? undefined);
-  const { products } = await searchProducts(query, { limit: PREVIEW_LIMIT });
+  const products = query
+    ? (await searchProducts(query, { limit: PREVIEW_LIMIT })).products
+    : await getSearchSuggestions();
   return NextResponse.json(products, { headers: { "Cache-Control": "no-store" } });
 }

@@ -22,6 +22,74 @@ export function normalizeSearchText(text: string): string {
     .trim();
 }
 
+// Words that carry no meaning in a product search ("λάστιχο για υγραέριο").
+// Already normalized: no accents, σ for ς.
+const STOP_WORDS = new Set(
+  "για με και σε το τα η ο οι τον την τη του τησ των στο στα στη στην απο ενα μια ενασ".split(" ")
+);
+
+/** The words of a normalized text, without punctuation or small connecting words. */
+export function searchTokens(normalizedText: string): string[] {
+  const words = normalizedText.split(/[^\p{L}\p{N}.,/]+/u).filter(Boolean);
+  const meaningful = words.filter((w) => !STOP_WORDS.has(w));
+  return meaningful.length > 0 ? meaningful : words;
+}
+
+// Drops the inflected ending, so "λευκο", "λευκοσ" and "λευκα" share "λευκ".
+// Stems under three letters say too little to compare.
+function stem(word: string): string | null {
+  const s = word.replace(/(?:ων|[αεηιουωσ]+)$/u, "");
+  return s.length >= 3 ? s : null;
+}
+
+/** Same word in another gender, number or case: "υγραεριο" / "υγραεριου". */
+export function isSameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const stemA = stem(a);
+  return stemA !== null && stemA === stem(b);
+}
+
+const GREEK_TO_LATIN: Record<string, string> = {
+  α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th", ι: "i", κ: "k", λ: "l", μ: "m", ν: "n",
+  ξ: "ks", ο: "o", π: "p", ρ: "r", σ: "s", τ: "t", υ: "i", φ: "f", χ: "h", ψ: "ps", ω: "o",
+};
+
+/**
+ * One spelling by sound for Greek and Greeklish, so "kamineto" meets
+ * "καμινετο" and both "mpanio" and "banio" meet "μπανιο". Only used for
+ * words typed in Latin letters.
+ */
+export function soundKey(normalizedWord: string): string {
+  return normalizedWord
+    .replace(/ου/g, "u")
+    .replace(/αι/g, "e")
+    .replace(/ει|οι/g, "i")
+    .replace(/αυ/g, "av")
+    .replace(/ευ/g, "ev")
+    .replace(/[α-ω]/g, (c) => GREEK_TO_LATIN[c] ?? c)
+    .replace(/ou/g, "u")
+    .replace(/ai/g, "e")
+    .replace(/ei|oi/g, "i")
+    .replace(/ph/g, "f")
+    .replace(/ch|x/g, "h")
+    .replace(/mp/g, "b")
+    .replace(/nt/g, "d")
+    .replace(/g[gk]|gk/g, "g")
+    .replace(/c/g, "k")
+    .replace(/w/g, "o")
+    .replace(/y/g, "i");
+}
+
+// One typed word against one word of the product: from its start, in another
+// inflection, or (Latin letters only) by sound.
+function tokenMatchesWord(token: string, word: string): boolean {
+  if (word.startsWith(token) || isSameWord(token, word)) return true;
+  if (token.length < 3 || !/[a-z]/.test(token)) return false;
+  const typed = soundKey(token);
+  const actual = soundKey(word);
+  return actual.startsWith(typed) || (typed.length >= 5 && actual.startsWith(typed.replace(/[aeiou]s?$/, "")));
+}
+
 // Bounded edit distance: returns true only if `a`/`b` are within
 // `maxDistance` edits, bailing out early (both on the length gate and mid-
 // computation once a whole row already exceeds the bound) rather than
@@ -45,13 +113,18 @@ function withinLevenshteinDistance(a: string, b: string, maxDistance: number): b
 }
 
 // How many edits a word "forgives" before it stops being a plausible typo of
-// the query — scaled to length so a 2-edit slip on a long word is still
-// tight relative to its size, while a short word doesn't tolerate an edit
-// that would basically make it a different word.
+// the query. Two on a word of up to seven letters made other words out of
+// it: "κήπος" found bathroom bins (κάδος), "γκαζάκι" laundry baskets
+// (καλάθι) — measured on the live shop, 2026-12-25.
 function wordDistanceThreshold(wordLength: number): number {
-  if (wordLength <= 4) return 1;
-  if (wordLength <= 8) return 2;
-  return 3;
+  return wordLength <= 7 ? 1 : 2;
+}
+
+function isTypoOf(token: string, word: string): boolean {
+  // Three letters are too few to guess from, and a product code that is one
+  // digit off is a different product.
+  if (token.length < 4 || /^\d+$/.test(token)) return false;
+  return withinLevenshteinDistance(token, word, wordDistanceThreshold(token.length));
 }
 
 export type SearchTier =
@@ -60,9 +133,12 @@ export type SearchTier =
   | "sku-partial"
   | "title-exact"
   | "title-prefix"
+  | "title-main"
   | "title-word"
+  | "title-all-words"
   | "brand"
   | "category"
+  | "all-words"
   | "fuzzy";
 
 // Lower is better — mirrors the priority order requested for this feature:
@@ -81,10 +157,13 @@ export const SEARCH_TIER_RANK: Record<SearchTier, number> = {
   "sku-partial": 1,
   "title-exact": 2,
   "title-prefix": 3,
-  "title-word": 4,
-  brand: 5,
-  category: 6,
-  fuzzy: 7,
+  "title-main": 4,
+  "title-word": 5,
+  "title-all-words": 6,
+  brand: 7,
+  category: 8,
+  "all-words": 9,
+  fuzzy: 10,
 };
 
 export type SearchIndexEntry = {
@@ -92,6 +171,7 @@ export type SearchIndexEntry = {
   titleWords: string[];
   normalizedSkus: string[];
   normalizedCategoryNames: string[];
+  categoryWords: string[];
   // Empty for unbranded stock (Product.brand is never defaulted).
   normalizedBrand: string;
   brandWords: string[];
@@ -105,11 +185,13 @@ export function buildSearchIndexEntry(input: {
 }): SearchIndexEntry {
   const normalizedTitle = normalizeSearchText(input.title);
   const normalizedBrand = normalizeSearchText(input.brand ?? "");
+  const normalizedCategoryNames = input.categoryNames.map(normalizeSearchText);
   return {
     normalizedTitle,
-    titleWords: normalizedTitle.split(" ").filter(Boolean),
+    titleWords: searchTokens(normalizedTitle),
     normalizedSkus: input.skus.filter((s): s is string => Boolean(s)).map(normalizeSearchText),
-    normalizedCategoryNames: input.categoryNames.map(normalizeSearchText),
+    normalizedCategoryNames,
+    categoryWords: normalizedCategoryNames.flatMap(searchTokens),
     normalizedBrand,
     brandWords: normalizedBrand.split(" ").filter(Boolean),
   };
@@ -137,17 +219,39 @@ function baseMatchTier(normalizedQuery: string, entry: SearchIndexEntry): Search
   }
   if (entry.normalizedCategoryNames.some((c) => c.includes(normalizedQuery))) return "category";
 
-  // Only bother fuzzy-matching once the query is long enough that a 1-2
-  // edit match means something — a 2-character query "fuzzy-matching"
-  // half the catalog's short words would be noise, not typo tolerance,
-  // which is exactly the over-aggressive behavior to avoid.
-  if (normalizedQuery.length >= 3) {
-    const threshold = wordDistanceThreshold(normalizedQuery.length);
-    const fuzzyTitle = entry.titleWords.some((w) => withinLevenshteinDistance(normalizedQuery, w, threshold));
-    const fuzzySku = entry.normalizedSkus.some((sku) => withinLevenshteinDistance(normalizedQuery, sku, threshold));
-    const fuzzyBrand = entry.brandWords.some((w) => withinLevenshteinDistance(normalizedQuery, w, threshold));
-    if (fuzzyTitle || fuzzySku || fuzzyBrand) return "fuzzy";
-  }
+  return null;
+}
+
+// The product is the thing asked for, not a part of it: every typed word is
+// in the title, and either the title opens with one of them or the product's
+// categories carry them all. "καμινέτα" then lists the stoves before
+// «Κεφαλή Μάτι Καμινέτου», "πετρογκάζ" the cookers before their spare parts.
+function isMainSubject(normalizedQuery: string, entry: SearchIndexEntry): boolean {
+  const tokens = searchTokens(normalizedQuery);
+  if (tokens.length === 0 || !tokens.every((t) => entry.titleWords.some((w) => tokenMatchesWord(t, w)))) return false;
+  const [firstWord] = entry.titleWords;
+  return (
+    tokens.some((t) => tokenMatchesWord(t, firstWord)) ||
+    tokens.every((t) => entry.categoryWords.some((w) => tokenMatchesWord(t, w)))
+  );
+}
+
+// Every word typed has to be found, in any order: "λάστιχο για υγραέριο"
+// matches «Λάστιχο Υγραερίου Ιταλίας», "λευκό καλάθι" the white basket.
+// A word may come from the title, the brand or a category above the product.
+function wordsTier(normalizedQuery: string, entry: SearchIndexEntry): SearchTier | null {
+  const tokens = searchTokens(normalizedQuery);
+  if (tokens.length === 0) return null;
+
+  const inTitle = (t: string) => entry.titleWords.some((w) => tokenMatchesWord(t, w));
+  if (tokens.every(inTitle)) return "title-all-words";
+
+  const otherWords = [...entry.brandWords, ...entry.categoryWords, ...entry.normalizedSkus];
+  const inAny = (t: string) => inTitle(t) || otherWords.some((w) => tokenMatchesWord(t, w));
+  if (tokens.every(inAny)) return "all-words";
+
+  const words = [...entry.titleWords, ...entry.brandWords];
+  if (tokens.every((t) => inAny(t) || words.some((w) => isTypoOf(t, w)))) return "fuzzy";
 
   return null;
 }
@@ -157,9 +261,26 @@ function baseMatchTier(normalizedQuery: string, entry: SearchIndexEntry): Search
 // only changes *where in the ranking* a real match lands, never manufactures
 // a match that wouldn't otherwise exist.
 export function matchTier(normalizedQuery: string, entry: SearchIndexEntry, isBoosted = false): SearchTier | null {
-  const tier = baseMatchTier(normalizedQuery, entry);
+  let tier = baseMatchTier(normalizedQuery, entry) ?? wordsTier(normalizedQuery, entry);
+  if (tier && SEARCH_TIER_RANK[tier] > SEARCH_TIER_RANK["title-main"] && isMainSubject(normalizedQuery, entry)) {
+    tier = "title-main";
+  }
   if (tier && isBoosted) return "boosted";
   return tier;
+}
+
+/**
+ * Among equally good matches: what is on the shelf, then what can be ordered,
+ * then sold out — and within each, the owner's best sellers in their order.
+ * Never moves a product above a better match.
+ */
+export function searchPriority(product: {
+  isAvailable: boolean;
+  variants: Array<{ inventoryQuantity: number }>;
+}, bestSellerRank: number | undefined): number {
+  const onShelf = product.variants.some((v) => v.inventoryQuantity > 0);
+  const stockGroup = !product.isAvailable ? 2 : onShelf ? 0 : 1;
+  return stockGroup * 100_000 + (bestSellerRank ?? 99_999);
 }
 
 // Generic over the caller's item shape so both the dropdown preview and the
@@ -167,6 +288,8 @@ export function matchTier(normalizedQuery: string, entry: SearchIndexEntry, isBo
 // depending on the other's types. `tieBreak` orders same-tier matches
 // (normalized title works well — alphabetical within a tier, in the
 // customer's own alphabet since it's already Greek-folded).
+// `priority` (lower first) comes before it: which of two equally good
+// matches the shop would rather sell — see searchPriority below.
 // `query` accepts multiple variants (Admin-first platform, Phase H —
 // synonym expansion): each admin-defined synonym group means "try every
 // term in the group as if it were the literal query, keep whichever
@@ -175,13 +298,13 @@ export function matchTier(normalizedQuery: string, entry: SearchIndexEntry, isBo
 // one — not a blended score across them.
 export function rankSearchMatches<T>(
   query: string | string[],
-  entries: Array<{ entry: SearchIndexEntry; item: T; tieBreak: string; isBoosted?: boolean }>
+  entries: Array<{ entry: SearchIndexEntry; item: T; tieBreak: string; isBoosted?: boolean; priority?: number }>
 ): T[] {
   const normalizedQueries = (Array.isArray(query) ? query : [query]).map(normalizeSearchText).filter(Boolean);
   if (normalizedQueries.length === 0) return [];
 
-  return entries
-    .map(({ entry, item, tieBreak, isBoosted }) => {
+  const matches = entries
+    .map(({ entry, item, tieBreak, isBoosted, priority = 0 }) => {
       let bestTier: SearchTier | null = null;
       for (const nq of normalizedQueries) {
         const tier = matchTier(nq, entry, isBoosted);
@@ -189,9 +312,14 @@ export function rankSearchMatches<T>(
           bestTier = tier;
         }
       }
-      return bestTier ? { item, rank: SEARCH_TIER_RANK[bestTier], tieBreak } : null;
+      return bestTier ? { item, rank: SEARCH_TIER_RANK[bestTier], priority, tieBreak } : null;
     })
-    .filter((m): m is { item: T; rank: number; tieBreak: string } => m !== null)
-    .sort((a, b) => a.rank - b.rank || a.tieBreak.localeCompare(b.tieBreak, "el"))
+    .filter((m): m is { item: T; rank: number; priority: number; tieBreak: string } => m !== null);
+
+  // Guesses at a typo are only worth showing when nothing really matched.
+  const hasRealMatch = matches.some((m) => m.rank < SEARCH_TIER_RANK.fuzzy);
+  return matches
+    .filter((m) => !hasRealMatch || m.rank < SEARCH_TIER_RANK.fuzzy)
+    .sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.tieBreak.localeCompare(b.tieBreak, "el"))
     .map((m) => m.item);
 }

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { CategoryPLPView, PAGE_SIZE } from "@/components/category/CategoryPLPView";
-import { searchProducts } from "@/lib/data/products";
+import { SearchCallUs } from "@/components/layout/SearchSuggestions";
+import { ProductCard } from "@/components/product/ProductCard";
+import { getSearchSuggestions, searchProducts } from "@/lib/data/products";
+import { getSiteSettings } from "@/lib/data/site-settings";
 import { parsePage, parseSearchQuery } from "@/lib/search-params";
 
 type Props = { searchParams: Promise<{ q?: string | string[]; page?: string }> };
@@ -25,6 +28,8 @@ export default async function SearchPage({ searchParams }: Props) {
   const { products, count } = query
     ? await searchProducts(query, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })
     : { products: [], count: 0 };
+  const [suggestions, settings] =
+    products.length === 0 ? await Promise.all([getSearchSuggestions(), getSiteSettings()]) : [[], null];
 
   return (
     <CategoryPLPView
@@ -32,7 +37,7 @@ export default async function SearchPage({ searchParams }: Props) {
       description={
         query
           ? undefined
-          : "Αναζήτησε προϊόντα με βάση το όνομα ή τον κωδικό προϊόντος."
+          : "Αναζητήστε προϊόντα με βάση το όνομα ή τον κωδικό προϊόντος."
       }
       breadcrumbs={[{ label: "Αναζήτηση", href: "/anazitisi" }]}
       products={products}
@@ -46,7 +51,24 @@ export default async function SearchPage({ searchParams }: Props) {
       emptyMessage={
         query
           ? `Δεν βρέθηκαν προϊόντα για «${query}». Δοκιμάστε διαφορετική λέξη ή τον κωδικό προϊόντος.`
-          : "Πληκτρολόγησε κάτι για να ξεκινήσεις την αναζήτηση."
+          : "Πληκτρολογήστε κάτι για να ξεκινήσει η αναζήτηση."
+      }
+      emptyExtra={
+        <>
+          <div className="mt-3">
+            <SearchCallUs phone={settings?.contactPhone?.trim() || null} />
+          </div>
+          {suggestions.length > 0 && (
+            <section className="mt-10 text-left">
+              <h2 className="text-xl text-ink">Best Sellers</h2>
+              <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
+                {suggestions.map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       }
     />
   );

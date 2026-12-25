@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "@/components/ui/Link";
 import { Breadcrumbs, type Crumb } from "@/components/category/Breadcrumbs";
 import { CategoryChildNav, type ChildCategoryLink } from "@/components/category/CategoryChildNav";
@@ -49,6 +50,7 @@ export async function CategoryPLPView({
   source,
   extraParams,
   emptyMessage,
+  emptyExtra,
   sortable = true,
   facets,
   filters,
@@ -108,6 +110,8 @@ export async function CategoryPLPView({
   // malformed second "?" when basePath itself would otherwise carry a query.
   extraParams?: Record<string, string>;
   emptyMessage?: string;
+  /** Shown under the empty message: what to do or see instead (search). */
+  emptyExtra?: ReactNode;
   // Search results are relevance-ranked by lib/search.ts, and
   // searchProducts() takes no sort at all — rendering the sort control
   // there produced a dropdown that rewrote the URL, changed nothing, and
@@ -217,6 +221,7 @@ export async function CategoryPLPView({
                     <span aria-hidden="true">←</span> Επιστροφή σε {parentLink.label}
                   </Link>
                 )}
+                {emptyExtra}
               </div>
             ) : (
               <InfiniteProductGrid
