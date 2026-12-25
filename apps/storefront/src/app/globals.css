@@ -256,7 +256,7 @@
   }
 }
 
-/* Product page buy bar on phones (StickyBuyBar): the footer's last lines get
+/* Bottom bar on phones (StickyBuyBar, StickyCheckoutBar): the footer's last lines get
    room to scroll clear of it, and the "added to cart" notice sits above it. */
 @media (max-width: 47.99rem) {
   body:has([data-buy-bar]) {

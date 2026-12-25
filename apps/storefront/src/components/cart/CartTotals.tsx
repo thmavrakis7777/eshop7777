@@ -1,6 +1,16 @@
 import Link from "@/components/ui/Link";
-import type { Cart } from "@/lib/types";
+import type { Cart, Money } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
+
+/**
+ * The total CartTotals shows: shipping counts only once a method is on the
+ * cart. Exported so the phone checkout bar can never disagree with it.
+ */
+export function displayedTotal(cart: Cart, shippingAtCheckout = false): Money {
+  return cart.hasShippingMethod && !shippingAtCheckout
+    ? cart.total
+    : { ...cart.total, amount: cart.subtotal.amount - cart.discountTotal.amount };
+}
 
 // Shared by the drawer, the full cart page, and checkout's order summary —
 // was duplicated inline before the clarity pass. Dual-purpose by design:
@@ -16,7 +26,7 @@ import { formatPrice } from "@/lib/format";
 // VAT shown must exclude shipping too, or the numbers wouldn't add up.
 export function CartTotals({ cart, shippingAtCheckout = false }: { cart: Cart; shippingAtCheckout?: boolean }) {
   const showShipping = cart.hasShippingMethod && !shippingAtCheckout;
-  const total = showShipping ? cart.total : { ...cart.total, amount: cart.subtotal.amount - cart.discountTotal.amount };
+  const total = displayedTotal(cart, shippingAtCheckout);
   const vatTotal = showShipping
     ? cart.vatTotal
     : { ...cart.vatTotal, amount: Math.round((total.amount * 100 * cart.vatRate) / (100 + cart.vatRate)) / 100 };

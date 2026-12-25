@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "@/components/ui/Link";
 import { ContinueShoppingLink } from "@/components/layout/ContinueShoppingLink";
 import type { Cart } from "@/lib/types";
@@ -13,7 +13,9 @@ import { CartTableHeader } from "@/components/cart/CartTableHeader";
 import { CouponForm } from "@/components/cart/CouponForm";
 import { FreeShippingProgress } from "@/components/cart/FreeShippingProgress";
 import { NoCourierNote } from "@/components/cart/NoCourierNote";
-import { CartTotals } from "@/components/cart/CartTotals";
+import { CartTotals, displayedTotal } from "@/components/cart/CartTotals";
+import { StickyCheckoutBar } from "@/components/cart/StickyCheckoutBar";
+import { formatPrice } from "@/lib/format";
 import { EmptyCartState } from "@/components/cart/EmptyCartState";
 import { isLineItemOverstocked } from "@/lib/stock";
 import type { StockInquiryContact } from "@/lib/whatsapp";
@@ -36,6 +38,7 @@ export function CartPageView({
 }) {
   const controller = useCartController();
   const { receiveCart } = controller;
+  const checkoutButtonRef = useRef<HTMLDivElement>(null);
   // This page's server render is one more snapshot of the shared cart. On a
   // normal visit it's the freshest there is; on a Back/Forward visit Next
   // restores this page from its router cache with the cart it had back then,
@@ -134,15 +137,27 @@ export function CartPageView({
             </p>
           </div>
         ) : (
-          <Link
-            href="/checkout"
-            className="rounded-sm bg-ink px-6 py-3.5 text-center text-sm font-medium tracking-wide text-white transition-colors hover:bg-accent"
-          >
-            ΟΛΟΚΛΗΡΩΣΗ ΑΓΟΡΑΣ
-          </Link>
+          <div ref={checkoutButtonRef}>
+            <Link
+              href="/checkout"
+              className="block rounded-sm bg-ink px-6 py-3.5 text-center text-sm font-medium tracking-wide text-white transition-colors hover:bg-accent"
+            >
+              ΟΛΟΚΛΗΡΩΣΗ ΑΓΟΡΑΣ
+            </Link>
+          </div>
         )}
         <ContinueShoppingLink className="text-center text-sm text-ink-muted hover:text-ink hover:underline" />
       </aside>
+
+      {/* Not while a line is over the stock: checkout is blocked then, and
+          the reason is on that line. */}
+      {!hasOverstockedItem && (
+        <StickyCheckoutBar
+          buttonRef={checkoutButtonRef}
+          total={formatPrice(displayedTotal(cart))}
+          itemCount={cart.itemCount}
+        />
+      )}
     </div>
   );
 }

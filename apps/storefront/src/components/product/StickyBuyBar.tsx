@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import type { RefObject } from "react";
+import { useOffscreen } from "@/lib/hooks/use-offscreen";
 
 /**
  * Phones only: price and «Προσθήκη στο καλάθι» pinned to the bottom of the
@@ -36,18 +37,7 @@ export function StickyBuyBar({
   error: string | null;
   onAdd: () => void;
 }) {
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (!button) return;
-    // The top margin is the sticky header: a button behind it is not visible.
-    const observer = new IntersectionObserver(([entry]) => setShown(!entry.isIntersecting), {
-      rootMargin: "-72px 0px 0px 0px",
-    });
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, [buttonRef]);
+  const shown = useOffscreen(buttonRef);
 
   function scrollToControls() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
