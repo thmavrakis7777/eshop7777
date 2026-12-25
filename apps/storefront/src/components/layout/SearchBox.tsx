@@ -202,7 +202,10 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
           onKeyDown={handleKeyDown}
           onFocus={() => results.length > 0 && setIsOpen(true)}
           placeholder="Τι ψάχνετε; π.χ. καμινέτο ή κωδικό"
-          className="w-full bg-transparent text-sm outline-none placeholder:text-ink-muted"
+          // 16px below lg: iOS Safari zooms the whole page into any focused
+          // field with smaller text and stays zoomed, cutting off the results.
+          // The placeholder and line height keep the 14px look.
+          className="w-full bg-transparent text-base/5 outline-none placeholder:text-sm placeholder:text-ink-muted lg:text-sm"
           autoFocus
           autoComplete="off"
           role="combobox"
