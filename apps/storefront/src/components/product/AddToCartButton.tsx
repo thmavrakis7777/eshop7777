@@ -110,7 +110,7 @@ export function AddToCartButton({
       // re-render the page (CART_STATE_SPEC.md).
       if (result.cart) receiveCart(result.cart);
       if (result.ok) {
-        showAddedToast();
+        showAddedToast(selectedVariantId, quantity);
         if (selectedVariant) {
           trackAddToCart({
             variantId: selectedVariant.id,

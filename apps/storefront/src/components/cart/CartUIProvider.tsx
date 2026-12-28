@@ -5,14 +5,16 @@ import { usePathname } from "next/navigation";
 import type { Cart } from "@/lib/types";
 import { newerCart } from "@/lib/cart-snapshot";
 
-type ToastState = { message: string } | null;
+// What was just added, not a copy of it: the toast reads the title, photo and
+// price off the shared cart's own line, so it can't disagree with the drawer.
+type ToastState = { variantId: string; quantity: number } | null;
 
 type CartUIContextValue = {
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
   toast: ToastState;
-  showAddedToast: () => void;
+  showAddedToast: (variantId: string, quantity: number) => void;
   dismissToast: () => void;
   // The one copy of the cart the whole storefront reads — header badge,
   // drawer, /kalathi, /checkout. See CART_STATE_SPEC.md.
@@ -37,7 +39,7 @@ type CartUIContextValue = {
 
 const CartUIContext = createContext<CartUIContextValue | null>(null);
 
-const TOAST_AUTO_DISMISS_MS = 4000;
+const TOAST_AUTO_DISMISS_MS = 6000;
 
 export function CartUIProvider({ children }: { children: React.ReactNode }) {
   // Cart actions used to end in revalidatePath("/", "layout"): every add,
@@ -75,13 +77,18 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
     setToast(null);
   }, []);
 
-  const showAddedToast = useCallback(() => {
+  const showAddedToast = useCallback((variantId: string, quantity: number) => {
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    setToast({ message: "Προστέθηκε στο καλάθι" });
+    setToast({ variantId, quantity });
     dismissTimer.current = setTimeout(() => setToast(null), TOAST_AUTO_DISMISS_MS);
   }, []);
 
-  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  // The drawer shows everything the toast does, and on a phone the toast would
+  // sit on top of its checkout button.
+  const openDrawer = useCallback(() => {
+    dismissToast();
+    setIsDrawerOpen(true);
+  }, [dismissToast]);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   // Every link inside CartDrawer already closes the drawer on click, because
@@ -103,6 +110,9 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
   if (lastPathname !== pathname) {
     setLastPathname(pathname);
     if (isDrawerOpen) setIsDrawerOpen(false);
+    // Same for the toast: on /kalathi and /checkout it would cover the
+    // buttons at the bottom of a phone screen.
+    if (toast) setToast(null);
   }
 
   return (

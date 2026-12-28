@@ -85,9 +85,10 @@ checkout. Different jobs, different layouts.
 
 1. Immediately updates the header cart badge count (optimistic, then
    reconciled against the real Medusa response).
-2. Shows a small, self-dismissing confirmation: **"Προστέθηκε στο καλάθι"**
+2. Shows a self-dismissing confirmation: **"Προστέθηκε στο καλάθι"**, the
+   product added (photo, name, colour, amount, price), the cart total (2026-12-28),
    with a **"Προβολή καλαθιού"** action that opens the drawer if clicked.
-3. Auto-dismisses after ~4s if ignored. Never blocks further interaction
+3. Auto-dismisses after ~6s if ignored. Never blocks further interaction
    with the page underneath it.
 
 **Placement:**

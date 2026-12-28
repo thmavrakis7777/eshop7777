@@ -40,7 +40,7 @@ export function useQuickAdd(product: Pick<Product, "title" | "isAvailable" | "va
       // Same as AddToCartButton: the returned cart updates the header badge.
       if (result.cart) receiveCart(result.cart);
       if (result.ok) {
-        showAddedToast();
+        showAddedToast(variant.id, 1);
         trackAddToCart({
           variantId: variant.id,
           title: product.title,
