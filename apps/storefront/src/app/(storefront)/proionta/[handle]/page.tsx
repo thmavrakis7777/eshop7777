@@ -150,7 +150,7 @@ export default async function ProductPage({ params }: Props) {
     getProductExtra(product.id),
     getSiteSettings(),
     getProductGallery(product.id),
-    Promise.all(companionCodesFor(product.categoryHandle).map(getProductByCode)),
+    Promise.all(companionCodesFor(product).map(getProductByCode)),
   ]);
   const companions = companionResults.filter((c) => canShowCompanion(c, product));
 

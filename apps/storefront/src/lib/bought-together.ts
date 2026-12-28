@@ -19,6 +19,22 @@ const COMPANIONS_BY_CATEGORY: Record<string, string[]> = {
   "epaggelmatika-flogistra": ["00048", "00049"],
 };
 
-export function companionCodesFor(categoryHandle: string | undefined): string[] {
-  return (categoryHandle && COMPANIONS_BY_CATEGORY[categoryHandle]) || [];
+/**
+ * Pairings of single products, by product code, for when the rest of the
+ * category doesn't share them. They win over the category's list.
+ */
+const COMPANIONS_BY_CODE: Record<string, string[]> = {
+  // Ρακόρ βρύσης 3/4" ↔ ταχυσύνδεσμοι λαστίχου 1/2" and 3/4": they click
+  // onto the tap fitting (owner, 2026-12-28).
+  "00159": ["00160", "00161"],
+  "00160": ["00159"],
+  "00161": ["00159"],
+};
+
+export function companionCodesFor(product: { code: string | null; categoryHandle?: string }): string[] {
+  return (
+    (product.code && COMPANIONS_BY_CODE[product.code]) ||
+    (product.categoryHandle && COMPANIONS_BY_CATEGORY[product.categoryHandle]) ||
+    []
+  );
 }
