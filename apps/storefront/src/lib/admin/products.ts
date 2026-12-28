@@ -109,7 +109,8 @@ export async function listProducts(filters: ProductListFilters = {}): Promise<{
      WHERE TRUE
        ${filters.status === "active" ? sql`AND p.is_active` : sql``}
        ${filters.status === "inactive" ? sql`AND NOT p.is_active` : sql``}
-       ${filters.categoryId ? sql`AND p.category_id = ${filters.categoryId}` : sql``}
+       ${filters.categoryId ? sql`AND (p.category_id = ${filters.categoryId}
+         OR p.id IN (SELECT product_id FROM shop.product_extra_category WHERE category_id = ${filters.categoryId}))` : sql``}
        ${filters.dynamic === "sale" ? sql`AND ${SALE_PREDICATE}` : sql``}
        ${filters.dynamic === "new" ? sql`AND ${NEW_ARRIVAL_PREDICATE}` : sql``}
        ${filters.bestSellersOnly ? sql`AND p.is_best_seller` : sql``}
@@ -252,6 +253,8 @@ export type AdminProductDetail = {
   variants: AdminVariant[];
   images: AdminProductImage[];
   collectionIds: string[];
+  /** Other category pages it is also listed on (shop.product_extra_category). */
+  extraCategoryIds: string[];
   seo: {
     seoTitle: string | null;
     metaDescription: string | null;
@@ -281,6 +284,9 @@ export async function getProductForEdit(id: string): Promise<AdminProductDetail 
       COALESCE((
         SELECT json_agg(pc.collection_id)
         FROM shop.product_collection pc WHERE pc.product_id = p.id), '[]'::json) AS collection_ids,
+      COALESCE((
+        SELECT json_agg(xc.category_id ORDER BY xc.created_at, xc.category_id)
+        FROM shop.product_extra_category xc WHERE xc.product_id = p.id), '[]'::json) AS extra_category_ids,
       (SELECT row_to_json(s) FROM (
          SELECT seo_title AS "seoTitle", meta_description AS "metaDescription",
                 og_title AS "ogTitle", og_description AS "ogDescription",
@@ -292,6 +298,7 @@ export async function getProductForEdit(id: string): Promise<AdminProductDetail 
       variants: AdminVariant[];
       images: AdminProductImage[];
       collection_ids: string[];
+      extra_category_ids: string[];
       seo: AdminProductDetail["seo"];
     }
   >;
@@ -346,6 +353,7 @@ export async function getProductForEdit(id: string): Promise<AdminProductDetail 
     variants: r.variants,
     images: r.images,
     collectionIds: r.collection_ids ?? [],
+    extraCategoryIds: r.extra_category_ids ?? [],
     seo: r.seo,
   };
 }
@@ -496,6 +504,7 @@ export type ProductInput = {
   hideFromSearch: boolean;
   isSearchBoosted: boolean;
   collectionIds: string[];
+  extraCategoryIds: string[];
   seo: {
     seoTitle: string | null;
     metaDescription: string | null;
@@ -541,6 +550,16 @@ export async function updateProduct(id: string, input: ProductInput): Promise<vo
     for (const collectionId of input.collectionIds) {
       await tx`INSERT INTO shop.product_collection (product_id, collection_id)
                VALUES (${id}, ${collectionId}) ON CONFLICT DO NOTHING`;
+    }
+
+    // Its own category is never also an extra one. Existing rows keep their
+    // created_at, so the editor lists them in the order they were added.
+    const extraIds = input.extraCategoryIds.filter((c) => c !== input.categoryId);
+    await tx`DELETE FROM shop.product_extra_category
+              WHERE product_id = ${id} AND NOT (category_id = ANY(${extraIds}::uuid[]))`;
+    for (const categoryId of extraIds) {
+      await tx`INSERT INTO shop.product_extra_category (product_id, category_id)
+               VALUES (${id}, ${categoryId}) ON CONFLICT DO NOTHING`;
     }
 
     const s = input.seo;

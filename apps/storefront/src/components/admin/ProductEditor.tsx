@@ -12,6 +12,7 @@ import {
 import { formatMetres, stepsToMetres } from "@/lib/length";
 import type { AdminProductDetail, CategoryOption } from "@/lib/admin/products";
 import { CategorySelect } from "@/components/admin/CategorySelect";
+import { ExtraCategoriesSelect } from "@/components/admin/ExtraCategoriesSelect";
 import { DynamicMembership } from "@/components/admin/DynamicMembership";
 import { ShippingFields } from "@/components/admin/ShippingFields";
 import { ProductImageManager } from "@/components/admin/ProductImageManager";
@@ -358,6 +359,7 @@ export function ProductEditor({
 
           <Panel title="Οργάνωση">
             <CategorySelect categories={categories} defaultValue={product.categoryId} />
+            <ExtraCategoriesSelect categories={categories} defaultValue={product.extraCategoryIds} />
 
             <fieldset>
               <legend className={labelCls}>Συλλογές</legend>

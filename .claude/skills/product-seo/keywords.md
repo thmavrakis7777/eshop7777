@@ -73,3 +73,4 @@ We have **no search-volume data** (no Keyword Planner, no Search Console export)
 ## Change log
 - 2026-11-07: map created from the owner's keyword-strategy note; all terms `υπόθεση`.
 - 2026-12-20: ΚΗΠΟΣ — owner: γλαστροθήκη ↔ «βάση γλάστρας»; every γλαστροθήκη gets «βάση γλάστρας» in its SEO title and meta (owner's call, no search data).
+- 2026-12-28: ΚΗΠΟΣ — owner: the general rule for γλαστροθήκες is the word «βάση»; round pots → «βάση γλάστρας», «βάση ζαρντινιέρας» only for stands made for a ζαρντινιέρα (00144–00146).

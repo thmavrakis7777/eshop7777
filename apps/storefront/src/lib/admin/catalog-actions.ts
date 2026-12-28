@@ -252,6 +252,7 @@ export async function saveProductAction(productId: string, formData: FormData): 
       hideFromSearch: formData.get("hideFromSearch") === "on",
       isSearchBoosted: formData.get("isSearchBoosted") === "on",
       collectionIds: formData.getAll("collectionIds").map(String).filter(Boolean),
+      extraCategoryIds: formData.getAll("extraCategoryIds").map(String).filter(Boolean),
       seo: {
         seoTitle: optionalText(formData.get("seoTitle")),
         metaDescription: optionalText(formData.get("metaDescription")),

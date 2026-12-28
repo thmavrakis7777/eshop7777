@@ -135,10 +135,18 @@ async function fetchAllCategories(): Promise<CategoryTreeRow[]> {
         ) edges ON edges.parent = s.id
         JOIN shop.category c ON c.id = edges.id AND c.is_active
     ),
+    -- Every category page a product is filed on: its own category plus the
+    -- extra ones (shop.product_extra_category, 0057).
+    placed AS (
+      SELECT id AS product_id, category_id FROM shop.product WHERE category_id IS NOT NULL
+      UNION
+      SELECT product_id, category_id FROM shop.product_extra_category
+    ),
     counts AS (
-      SELECT s.root_id, COUNT(*)::int AS n
+      SELECT s.root_id, COUNT(DISTINCT p.id)::int AS n
         FROM sub s
-        JOIN shop.product p ON p.category_id = s.id AND p.is_active
+        JOIN placed pl ON pl.category_id = s.id
+        JOIN shop.product p ON p.id = pl.product_id AND p.is_active
        GROUP BY s.root_id
     )
     SELECT c.id, c.slug, c.name, c.description, c.sort_order,
@@ -407,10 +415,18 @@ export async function getCategoryLastModified(): Promise<Map<string, Date>> {
         ) edges ON edges.parent = s.id
         JOIN shop.category c ON c.id = edges.id AND c.is_active
     ),
+    -- Every category page a product is filed on: its own category plus the
+    -- extra ones (shop.product_extra_category, 0057).
+    placed AS (
+      SELECT id AS product_id, category_id FROM shop.product WHERE category_id IS NOT NULL
+      UNION
+      SELECT product_id, category_id FROM shop.product_extra_category
+    ),
     product_changes AS (
       SELECT s.root_id, MAX(p.updated_at) AS at
         FROM sub s
-        JOIN shop.product p ON p.category_id = s.id
+        JOIN placed pl ON pl.category_id = s.id
+        JOIN shop.product p ON p.id = pl.product_id
        GROUP BY s.root_id
     ),
     child_changes AS (
@@ -454,9 +470,15 @@ export async function getListingPathsForProducts(productSlugs: string[]): Promis
   if (productSlugs.length === 0) return [];
   const rows = await sql<{ id: string }[]>`
     WITH RECURSIVE up AS (
-      SELECT p.category_id AS id
+      -- Its own category and the extra ones it is listed in (0057).
+      SELECT start.id
         FROM shop.product p
-       WHERE p.slug = ANY(${productSlugs}) AND p.category_id IS NOT NULL
+        CROSS JOIN LATERAL (
+          SELECT p.category_id AS id
+          UNION ALL
+          SELECT category_id FROM shop.product_extra_category WHERE product_id = p.id
+        ) start
+       WHERE p.slug = ANY(${productSlugs}) AND start.id IS NOT NULL
       UNION
       SELECT e.parent
         FROM up

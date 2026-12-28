@@ -362,7 +362,7 @@ function whereFilters(f: CategoryFilters | undefined) {
       : sql``}
     ${filters.saleOnly ? sql`AND ${SALE_PREDICATE}` : sql``}
     ${filters.categories && filters.categories.length > 0
-      ? sql`AND p.category_id IN (
+      ? sql`AND EXISTS (
               WITH RECURSIVE picked AS (
                 SELECT id FROM shop.category WHERE slug = ANY(${filters.categories}) AND is_active
                 UNION ALL
@@ -376,7 +376,9 @@ function whereFilters(f: CategoryFilters | undefined) {
                   ) edges ON edges.parent = t.id
                   JOIN shop.category c ON c.id = edges.id AND c.is_active
               )
-              SELECT id FROM picked
+              SELECT 1 FROM picked
+               WHERE picked.id = p.category_id
+                  OR picked.id IN (SELECT category_id FROM shop.product_extra_category WHERE product_id = p.id)
             )`
       : sql``}
   `;
@@ -474,7 +476,16 @@ export async function getProductsByCategorySlug(
     SELECT ${productFields}, COUNT(*) OVER () AS total_count
       FROM shop.product p
       LEFT JOIN shop.category c ON c.id = p.category_id
-      JOIN tree_path pc ON pc.id = p.category_id
+      -- The product's place on this page: through its own category or one it
+      -- is also listed in (shop.product_extra_category, 0057), whichever
+      -- comes first. One row per product, so it never appears twice; NULL =
+      -- not in this subtree at all.
+      JOIN LATERAL (
+        SELECT MIN(tp.path) AS path
+          FROM tree_path tp
+         WHERE tp.id = p.category_id
+            OR tp.id IN (SELECT category_id FROM shop.product_extra_category WHERE product_id = p.id)
+      ) pc ON pc.path IS NOT NULL
       -- The product's own subcategory order («Σειρά προϊόντων» there), so
       -- inside each subcategory group the parent page matches that page.
       LEFT JOIN shop.category_product_position own_cpp
@@ -485,11 +496,7 @@ export async function getProductsByCategorySlug(
       LEFT JOIN shop.category_product_position cpp
         ON cpp.product_id = p.id
        AND cpp.category_id = (SELECT id FROM shop.category WHERE slug = ${slug})
-     -- IN (SELECT id FROM tree) is a set-membership test — a category id
-     -- reachable more than once in the recursive walk (unlikely given the
-     -- cycle check on save, but not load-bearing here either way) still
-     -- selects each real product row exactly once.
-     WHERE p.is_active AND p.category_id IN (SELECT id FROM tree)
+     WHERE p.is_active
      ${whereFilters(filters)}
      ${sort === "newest" ? defaultOrder : orderBy(sort)}
      LIMIT ${limit} OFFSET ${offset}
@@ -557,13 +564,17 @@ export const getCategoryFilterFacets = unstable_cache(
       (SELECT json_object_agg(mc.material, mc.n)
          FROM (SELECT p2.material, count(*)::int AS n
                  FROM shop.product p2
-                WHERE p2.is_active AND p2.category_id IN (SELECT id FROM tree)
+                WHERE p2.is_active AND (p2.category_id IN (SELECT id FROM tree)
+                       OR p2.id IN (SELECT product_id FROM shop.product_extra_category
+                                    WHERE category_id IN (SELECT id FROM tree)))
                   AND p2.material IS NOT NULL AND p2.material <> ''
                   AND EXISTS (SELECT 1 FROM shop.product_variant v2 WHERE v2.product_id = p2.id AND v2.is_active)
                 GROUP BY p2.material) mc) AS material_counts
       FROM shop.product p
       JOIN shop.product_variant v ON v.product_id = p.id AND v.is_active
-     WHERE p.is_active AND p.category_id IN (SELECT id FROM tree)
+     WHERE p.is_active AND (p.category_id IN (SELECT id FROM tree)
+                       OR p.id IN (SELECT product_id FROM shop.product_extra_category
+                                    WHERE category_id IN (SELECT id FROM tree)))
   `) as unknown as Array<{
     price_min_cents: number | null;
     price_max_cents: number | null;
@@ -628,6 +639,7 @@ export async function getCategoryCountsWithFilters(
     SELECT t.root, COUNT(DISTINCT p.id)::int AS n
       FROM shop.product p
       JOIN tree t ON t.id = p.category_id
+        OR t.id IN (SELECT category_id FROM shop.product_extra_category WHERE product_id = p.id)
      WHERE p.is_active
      ${whereFilters(filters)}
      GROUP BY t.root
