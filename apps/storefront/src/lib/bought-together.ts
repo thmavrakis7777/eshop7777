@@ -17,6 +17,9 @@ const COMPANIONS_BY_CATEGORY: Record<string, string[]> = {
   // regulator sets with hose, (Β) 0-3bar and (Α) 0.5-4bar.
   "kouzinakia-ypsilis-piesis": ["00048", "00049"],
   "epaggelmatika-flogistra": ["00048", "00049"],
+  // Πιστόλια Νερού → the hose quick connectors, 1/2" and 3/4": a spray gun
+  // needs one to click onto the hose (owner, 2026-12-29).
+  "pistolia-nerou": ["00160", "00161"],
 };
 
 /**
@@ -25,10 +28,11 @@ const COMPANIONS_BY_CATEGORY: Record<string, string[]> = {
  */
 const COMPANIONS_BY_CODE: Record<string, string[]> = {
   // Ρακόρ βρύσης 3/4" ↔ ταχυσύνδεσμοι λαστίχου 1/2" and 3/4": they click
-  // onto the tap fitting (owner, 2026-12-28).
+  // onto the tap fitting. The connectors also suggest two spray guns, one
+  // plastic and one heavy-duty metal (owner, 2026-12-29).
   "00159": ["00160", "00161"],
-  "00160": ["00159"],
-  "00161": ["00159"],
+  "00160": ["00159", "00102", "00105"],
+  "00161": ["00159", "00102", "00105"],
 };
 
 export function companionCodesFor(product: { code: string | null; categoryHandle?: string }): string[] {
