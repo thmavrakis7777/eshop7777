@@ -73,6 +73,10 @@ Homepage sections with images, in page order:
 
 ### 2b. Replace framer-motion with a small IntersectionObserver reveal
 
+> 2026-12-28: a section now appears as soon as its first pixel is on screen
+> and stays. The 20 % rule below left ~540 px of blank white on phones before
+> the ten-product showcase.
+
 `ScrollReveal` keeps its exact look and behaviour: fade and slide up 20 px
 over 500 ms once 20 % of the section is visible, fade back out when it leaves
 (`once: false`, per the original spec), nothing under
