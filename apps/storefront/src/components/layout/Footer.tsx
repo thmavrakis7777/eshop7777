@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/Icons";
 import { StoreLogo } from "./StoreLogo";
 import { CookieSettingsLink } from "./CookieSettingsLink";
-import { FooterNewsletterBlock } from "./FooterNewsletterBlock";
+import { FooterCouponBand } from "./FooterCouponBand";
 import type { SiteSettings } from "@/lib/data/site-settings";
 import type { NavCategory } from "@/lib/types";
 import { storeMapsUrl } from "@/lib/maps";
@@ -57,7 +57,8 @@ const contactLink = "inline-flex min-w-0 items-start gap-2.5 text-ink-muted tran
 const contactIcon = "mt-0.5 h-4 w-4 shrink-0";
 
 /**
- * Row 1: contact details + social, and the newsletter (not on the homepage).
+ * The welcome-coupon signup band (not on the homepage, which has its own).
+ * Row 1: contact details + social.
  * Row 2: brand and tagline, then the four link columns. Then the © / payment bar (owner asked for a
  * tidier footer, 2026-12-20). Everything the top row shows comes from Settings
  * (Content → Header & Footer), and each block hides itself when its settings
@@ -102,11 +103,13 @@ export function Footer({
   const hasContact = settings?.contactPhone || whatsapp || settings?.contactEmail || settings?.contactAddress;
 
   return (
-    <footer className="mt-24 border-t border-border bg-surface">
+    <>
+    <FooterCouponBand />
+    {/* No gap under the coupon band, whether it is the one above or the
+        homepage's own section closing the page. */}
+    <footer className="mt-24 border-t border-border bg-surface [#main-content:has(>[data-coupon-band]:last-child)~&]:mt-0 [[data-coupon-band]+&]:mt-0">
       <div className="container-shell py-12">
-        {/* Row 1 (owner, 2026-12-20): how to reach us + social, and the
-            newsletter (left out on the homepage — FooterNewsletterBlock). */}
-        <div className="flex flex-col gap-10 lg:flex-row lg:justify-between lg:gap-12">
+        {/* Row 1 (owner, 2026-12-20): how to reach us + social. */}
           <div className="min-w-0">
             {hasContact && (
               <>
@@ -183,8 +186,6 @@ export function Footer({
               </div>
             )}
           </div>
-          <FooterNewsletterBlock headingClassName={heading} />
-        </div>
 
         {/* Row 2: brand on the left (4 of 12), the four link columns on the
             right (8 of 12). */}
@@ -234,6 +235,7 @@ export function Footer({
         </div>
       </div>
     </footer>
+    </>
   );
 }
 

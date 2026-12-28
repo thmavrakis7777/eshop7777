@@ -7,7 +7,7 @@ import { requestStockNotificationAction } from "@/lib/actions/stock-notification
 /**
  * «Ενημέρωσέ με όταν παραληφθεί» — shown on the product page under the
  * disabled «Εξαντλήθηκε» button, for the selected sold-out variant only.
- * Styled after FooterNewsletterForm so the two email fields on the site look
+ * Styled after the former footer newsletter form so the email fields look
  * like one family. The parent keys this by variant, so switching variants
  * starts a fresh form.
  */

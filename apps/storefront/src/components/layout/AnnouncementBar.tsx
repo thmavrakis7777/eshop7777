@@ -1,4 +1,5 @@
 import { PhoneOrdersLink, type PhoneOrders } from "./PhoneOrders";
+import { RotatingAnnouncement } from "./RotatingAnnouncement";
 
 /**
  * The strip above the header. Both halves are admin-editable via Site
@@ -7,7 +8,8 @@ import { PhoneOrdersLink, type PhoneOrders } from "./PhoneOrders";
  *
  * The announcement text no longer invents its own copy (a hardcoded
  * free-shipping claim was removed for not being backed by a real shipping
- * rule); it only ever shows what an admin actually typed.
+ * rule); it shows what an admin actually typed, taking turns with the welcome
+ * coupon (RotatingAnnouncement). No text means no coupon line either.
  *
  * LAYOUT — three regimes, because one cannot serve all well:
  *
@@ -63,9 +65,7 @@ export function AnnouncementBar({
             <PhoneOrdersLink phoneOrders={phoneOrders} />
           </div>
         )}
-        {text && (
-          <p className="text-balance text-center col-start-2 justify-self-center">{text}</p>
-        )}
+        {text && <RotatingAnnouncement text={text} />}
       </div>
     </div>
   );
