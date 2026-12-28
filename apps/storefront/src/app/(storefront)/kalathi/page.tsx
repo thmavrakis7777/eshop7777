@@ -41,7 +41,7 @@ export default async function CartPage() {
         freeShippingThresholdCents={freeShippingThresholdCents}
         stockInquiry={resolveStockInquiryContact(settings)}
       />
-      <ProductRail title="Ταιριάζει καλά με ό,τι έχετε στο καλάθι" products={crossSell} />
+      <ProductRail title="Ταιριάζει καλά με ό,τι έχετε στο καλάθι" products={crossSell} insideContainer />
     </div>
   );
 }

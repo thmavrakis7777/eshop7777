@@ -6,7 +6,14 @@ import { readRecentlyViewedHandles } from "@/lib/recently-viewed-storage";
 import { fetchRecentlyViewedProducts } from "@/lib/actions/recently-viewed";
 import { ProductRail } from "@/components/home/ProductRail";
 
-export function RecentlyViewed({ excludeHandle }: { excludeHandle: string }) {
+export function RecentlyViewed({
+  excludeHandle,
+  insideContainer,
+}: {
+  excludeHandle: string;
+  /** See ProductRail. */
+  insideContainer?: boolean;
+}) {
   const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
@@ -23,5 +30,5 @@ export function RecentlyViewed({ excludeHandle }: { excludeHandle: string }) {
     };
   }, [excludeHandle]);
 
-  return <ProductRail title="Είδατε πρόσφατα" products={products} />;
+  return <ProductRail title="Είδατε πρόσφατα" products={products} insideContainer={insideContainer} />;
 }

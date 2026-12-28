@@ -22,12 +22,17 @@ export function ProductRail({
   waitForPageLoad = false,
   // "large" on the homepage only — see rail-card-size.ts.
   size = "default",
+  // The rail brings its own side margins. A page that already sits in a
+  // container-shell (the cart) passes true, or the margins add up and the
+  // cards shrink.
+  insideContainer = false,
 }: {
   title: string;
   viewAllHref?: string;
   products: Product[];
   waitForPageLoad?: boolean;
   size?: RailCardSize;
+  insideContainer?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [atStart, setAtStart] = useState(true);
@@ -62,12 +67,7 @@ export function ProductRail({
   if (products.length === 0) return null;
 
   return (
-    // text-left resets whatever a caller's own ancestor happens to set —
-    // EmptyCartState wraps Recently Viewed in a text-center div for its own
-    // icon/message, which was leaking into every ProductCard's name/price
-    // here (none of them set their own text-align, so they inherited it).
-    // A no-op everywhere else this rail is used.
-    <section className="w-full container-shell mt-16 md:mt-24 text-left">
+    <section className={`w-full mt-16 md:mt-24 ${insideContainer ? "" : "container-shell"}`}>
       <div className="flex items-end justify-between">
         <h2 className="text-2xl text-ink md:text-3xl">{title}</h2>
         {viewAllHref && (

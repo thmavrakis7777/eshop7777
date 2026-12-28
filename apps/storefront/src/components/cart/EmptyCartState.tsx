@@ -22,24 +22,28 @@ export function EmptyCartState({
   onContinueShopping?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-      <BagIcon className="h-10 w-10 text-ink-muted" />
-      <div className="flex flex-col gap-1">
-        <p className="text-base font-medium text-ink">Το καλάθι σας είναι άδειο.</p>
-        <p className="text-sm text-ink-muted">Βρείτε κάτι που θα αγαπήσετε για το σπίτι σας.</p>
+    <>
+      <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+        <BagIcon className="h-10 w-10 text-ink-muted" />
+        <div className="flex flex-col gap-1">
+          <p className="text-base font-medium text-ink">Το καλάθι σας είναι άδειο.</p>
+          <p className="text-sm text-ink-muted">Βρείτε κάτι που θα αγαπήσετε για το σπίτι σας.</p>
+        </div>
+        {onContinueShopping ? (
+          <button
+            type="button"
+            onClick={onContinueShopping}
+            className="rounded-sm bg-ink px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-accent"
+          >
+            Συνέχεια αγορών
+          </button>
+        ) : (
+          <ContinueShoppingLink className="rounded-sm bg-ink px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-accent" />
+        )}
       </div>
-      {onContinueShopping ? (
-        <button
-          type="button"
-          onClick={onContinueShopping}
-          className="rounded-sm bg-ink px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-accent"
-        >
-          Συνέχεια αγορών
-        </button>
-      ) : (
-        <ContinueShoppingLink className="rounded-sm bg-ink px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-accent" />
-      )}
-      {!compact && <RecentlyViewed excludeHandle="" />}
-    </div>
+      {/* Outside the centred, padded block above, so its cards are the same
+          size as on every other page. */}
+      {!compact && <RecentlyViewed excludeHandle="" insideContainer />}
+    </>
   );
 }
