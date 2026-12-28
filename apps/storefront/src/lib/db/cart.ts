@@ -175,7 +175,13 @@ const cartQuery = (id: string) => sql<CartRow[]>`
          ), '[]'::json) AS items
     FROM shop.cart c
     LEFT JOIN shop.shipping_method sm ON sm.id = c.shipping_method_id
-    LEFT JOIN shop.discount d ON d.id = c.discount_id
+    -- Only while the code can still be redeemed — the rules completeOrder
+    -- applies. A code used in another cart, expired or switched off must not
+    -- keep showing a discount the order would not get.
+    LEFT JOIN shop.discount d ON d.id = c.discount_id AND d.is_active
+          AND (d.starts_at IS NULL OR d.starts_at <= now())
+          AND (d.ends_at IS NULL OR d.ends_at > now())
+          AND (d.max_redemptions IS NULL OR d.redemption_count < d.max_redemptions)
    WHERE c.id = ${id} AND c.status = 'active'
    LIMIT 1`;
 
@@ -357,6 +363,7 @@ export type CartErrorCode =
   | "not_found"
   | "invalid_code"
   | "expired_code"
+  | "used_code"
   | "min_subtotal"
   | "invalid_quantity"
   // A length product (LENGTH_SALES_SPEC.md) asked for below its minimum or
@@ -577,7 +584,7 @@ export async function applyDiscount(cartId: string, code: string, customerId: st
   if (d.starts_at && new Date(d.starts_at).getTime() > now) throw new CartError("Not started", "invalid_code");
   if (d.ends_at && new Date(d.ends_at).getTime() < now) throw new CartError("Expired", "expired_code");
   if (d.max_redemptions != null && d.redemption_count >= d.max_redemptions) {
-    throw new CartError("Fully redeemed", "expired_code");
+    throw new CartError("Fully redeemed", "used_code");
   }
 
   const [{ subtotal }] = await sql<{ subtotal: number }[]>`

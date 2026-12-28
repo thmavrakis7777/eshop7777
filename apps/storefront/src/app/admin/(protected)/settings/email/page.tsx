@@ -69,6 +69,7 @@ export default async function AdminEmailSettingsPage() {
                     name: "newsletterSubject",
                     label: "Θέμα",
                     type: "text",
+                    hint: "Όταν το email έχει κουπόνι εγγραφής, το θέμα γράφεται αυτόματα: «Το κουπόνι σας 5€ από το MAVRAKIS HOME».",
                     placeholder: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME",
                   },
                   {

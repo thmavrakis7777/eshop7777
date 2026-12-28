@@ -1,6 +1,6 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import { sql, type Tx } from "@/lib/db/client";
+import { newDiscountCode } from "@/lib/db/discount-code";
 import { normalizePhone } from "@/lib/address-format";
 import { computeTotals } from "@/lib/cart-totals";
 import { isHeraklionAddress } from "@/lib/heraklion";
@@ -39,6 +39,7 @@ export type CheckoutErrorCode =
   | "missing_details"
   | "insufficient_inventory"
   | "on_order_payment"
+  | "discount_unavailable"
   | "already_completed"
   | "not_found";
 
@@ -50,18 +51,6 @@ export type CompletedOrder = {
   items: Array<{ title: string; quantity: number; lineTotalCents: number }>;
   loyaltyReward: { code: string; endsAt: string | null } | null;
 };
-
-// No 0/O/1/I — avoids a code that reads ambiguously when handwritten or
-// read aloud (a real support-ticket source for the admin-created codes this
-// reuses the same table as).
-const LOYALTY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function randomLoyaltyCode(): string {
-  const bytes = randomBytes(6);
-  let suffix = "";
-  for (const b of bytes) suffix += LOYALTY_CODE_ALPHABET[b % LOYALTY_CODE_ALPHABET.length];
-  return `LOYAL-${suffix}`;
-}
 
 export async function completeOrder(
   cartId: string,
@@ -163,8 +152,9 @@ export async function completeOrder(
 
     // Re-validate the discount at completion time: a code can expire, be
     // deactivated, or hit its redemption cap between adding it to the cart
-    // and paying. Anything wrong simply drops the discount rather than
-    // failing the order.
+    // and paying. The order then stops, so nobody is charged more than the
+    // total they pressed the button on: the caller takes the code off the
+    // cart and shows the new total, and the next press goes through.
     let discount: { id: string; type: "percentage" | "fixed"; value: number; min_subtotal_cents: number; code: string } | null =
       null;
     if (cart.discount_id) {
@@ -183,7 +173,8 @@ export async function completeOrder(
            AND (ends_at IS NULL OR ends_at > now())
            AND (max_redemptions IS NULL OR redemption_count < max_redemptions)
          FOR UPDATE`;
-      if (d) discount = d;
+      if (!d) throw new CheckoutError("Discount no longer valid", "discount_unavailable");
+      discount = d;
     }
 
     const [shipping] = await tx<
@@ -241,6 +232,11 @@ export async function completeOrder(
       },
     });
 
+    // A code still on the cart after the subtotal fell below its minimum takes
+    // nothing off, so it is not spent either: a single-use coupon must
+    // survive an order it did not discount.
+    const appliedDiscount = totals.discountCents > 0 ? discount : null;
+
     // --- Stock. Each variant's row is locked (FOR UPDATE) as it is read, so
     // a concurrent checkout for the last unit waits here until this
     // transaction ends and then reads the committed value — the read and
@@ -296,7 +292,7 @@ export async function completeOrder(
         ${totals.subtotalCents}, ${totals.discountCents}, ${totals.shippingCents},
         ${totals.vatCents}, ${totals.totalCents}, ${totals.vatRate},
         ${cart.shipping_address as never}, ${(cart.billing_address ?? cart.shipping_address) as never},
-        ${shipping.name}, ${payment.code}, ${discount?.code ?? null},
+        ${shipping.name}, ${payment.code}, ${appliedDiscount?.code ?? null},
         ${cart.tax_document_type}, ${cart.invoice_company_name}, ${cart.invoice_afm},
         ${cart.invoice_doy}, ${cart.invoice_activity}, ${customerNote})
       RETURNING id, order_number`;
@@ -334,12 +330,12 @@ export async function completeOrder(
       }
     }
 
-    if (discount) {
+    if (appliedDiscount) {
       await tx`
-        UPDATE shop.discount SET redemption_count = redemption_count + 1 WHERE id = ${discount.id}`;
+        UPDATE shop.discount SET redemption_count = redemption_count + 1 WHERE id = ${appliedDiscount.id}`;
       await tx`
         INSERT INTO shop.discount_redemption (discount_id, order_id, customer_id)
-        VALUES (${discount.id}, ${order.id}, ${customerId ?? cart.customer_id})`;
+        VALUES (${appliedDiscount.id}, ${order.id}, ${customerId ?? cart.customer_id})`;
     }
 
     // Loyalty reward — €5 coupon, credited only once the order is real
@@ -361,18 +357,7 @@ export async function completeOrder(
       const expiryDays = settings?.loyalty_reward_expiry_days ?? LOYALTY_REWARD_DEFAULT_EXPIRY_DAYS;
       const endsAt = expiryDays != null ? new Date(Date.now() + expiryDays * 86_400_000) : null;
 
-      // Check-then-insert for code uniqueness, same pattern saveDiscount
-      // (lib/admin/discounts.ts) already uses for admin-created codes — not
-      // a new, weaker guarantee. A collision inside a 33^6 code space is
-      // astronomically unlikely for a shop that will never have anywhere
-      // near that many discount rows.
-      let code: string | null = null;
-      for (let attempt = 0; attempt < 5 && !code; attempt++) {
-        const candidate = randomLoyaltyCode();
-        const [clash] = await tx<{ id: string }[]>`
-          SELECT id FROM shop.discount WHERE lower(code) = lower(${candidate})`;
-        if (!clash) code = candidate;
-      }
+      const code = await newDiscountCode(tx, "LOYAL");
 
       if (code) {
         const [reward] = await tx<{ code: string; ends_at: Date | null }[]>`

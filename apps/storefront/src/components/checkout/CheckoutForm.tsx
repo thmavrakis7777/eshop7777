@@ -703,6 +703,7 @@ export function CheckoutForm({
         receiveCart(null);
         router.push(`/checkout/epibebaiosi?order=${result.orderId}`);
       } else {
+        if (result.cart) receiveCart(result.cart);
         setSubmitError(result.error);
       }
     });

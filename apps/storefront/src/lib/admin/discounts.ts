@@ -32,13 +32,6 @@ export type AdminDiscount = {
   createdAt: string;
   /** Derived, not stored — so it can never drift from the dates behind it. */
   state: "active" | "scheduled" | "expired" | "exhausted" | "disabled";
-  /**
-   * Set only for a system-issued loyalty reward (owner_customer_id on
-   * shop.discount, see 0025 migration) — never for an admin-created code.
-   * Surfaced so this list doesn't show an unexplained auto-generated code:
-   * it's still the same table/UI, just privately scoped to one customer.
-   */
-  ownerCustomerEmail: string | null;
 };
 
 function deriveState(d: {
@@ -56,18 +49,19 @@ function deriveState(d: {
   return "active";
 }
 
+/** The owner's own codes. Personal coupons are in listCustomerCoupons. */
 export async function listDiscounts(): Promise<AdminDiscount[]> {
   const rows = await sql<
     {
       id: string; code: string; description: string | null; type: "percentage" | "fixed";
       value: number; min_subtotal_cents: number; starts_at: Date | null; ends_at: Date | null;
       max_redemptions: number | null; redemption_count: number; is_active: boolean; created_at: Date;
-      owner_customer_email: string | null;
     }[]
   >`SELECT d.id, d.code, d.description, d.type, d.value, d.min_subtotal_cents, d.starts_at, d.ends_at,
-           d.max_redemptions, d.redemption_count, d.is_active, d.created_at, c.email AS owner_customer_email
+           d.max_redemptions, d.redemption_count, d.is_active, d.created_at
       FROM shop.discount d
-      LEFT JOIN shop.customer c ON c.id = d.owner_customer_id
+     WHERE NOT EXISTS (SELECT 1 FROM shop.customer c WHERE c.id = d.owner_customer_id)
+       AND NOT EXISTS (SELECT 1 FROM shop.newsletter_subscriber n WHERE n.welcome_discount_id = d.id)
      ORDER BY d.is_active DESC, d.created_at DESC`;
 
   return rows.map((r) => ({
@@ -84,7 +78,6 @@ export async function listDiscounts(): Promise<AdminDiscount[]> {
     isActive: r.is_active,
     createdAt: new Date(r.created_at).toISOString(),
     state: deriveState(r),
-    ownerCustomerEmail: r.owner_customer_email,
   }));
 }
 
@@ -125,6 +118,70 @@ export async function saveDiscount(input: {
             ${input.maxRedemptions}, ${input.isActive})
     RETURNING id`;
   return row.id;
+}
+
+export type CustomerCoupon = {
+  id: string;
+  code: string;
+  kind: "newsletter" | "loyalty";
+  email: string;
+  valueCents: number;
+  minSubtotalCents: number;
+  createdAt: string;
+  endsAt: string | null;
+  state: "used" | "unused" | "expired" | "disabled";
+  /** Null for a used coupon whose order was permanently deleted since. */
+  order: { id: string; number: number; status: string; createdAt: string } | null;
+};
+
+/**
+ * Every coupon the shop itself issued to one person — newsletter signup or
+ * loyalty reward — with the order that spent it. Used ones first, newest
+ * first. listDiscounts leaves these out: one row per subscriber would bury
+ * the owner's own codes.
+ */
+export async function listCustomerCoupons(): Promise<CustomerCoupon[]> {
+  const rows = await sql<
+    {
+      id: string; code: string; value: number; min_subtotal_cents: number; created_at: Date;
+      starts_at: Date | null; ends_at: Date | null; max_redemptions: number | null;
+      redemption_count: number; is_active: boolean; newsletter_email: string | null; customer_email: string | null;
+      order_id: string | null; order_number: number | null; order_status: string | null; order_created_at: Date | null;
+    }[]
+  >`SELECT d.id, d.code, d.value, d.min_subtotal_cents, d.created_at, d.starts_at, d.ends_at,
+           d.max_redemptions, d.redemption_count, d.is_active,
+           n.email AS newsletter_email, c.email AS customer_email,
+           o.id AS order_id, o.order_number, o.status AS order_status, o.created_at AS order_created_at
+      FROM shop.discount d
+      LEFT JOIN shop.newsletter_subscriber n ON n.welcome_discount_id = d.id
+      LEFT JOIN shop.customer c ON c.id = d.owner_customer_id
+      LEFT JOIN LATERAL (
+        SELECT o.id, o.order_number, o.status, o.created_at
+          FROM shop.discount_redemption r JOIN shop.orders o ON o.id = r.order_id
+         WHERE r.discount_id = d.id ORDER BY r.created_at DESC LIMIT 1
+      ) o ON true
+     WHERE n.id IS NOT NULL OR c.id IS NOT NULL
+     ORDER BY (d.redemption_count > 0) DESC, COALESCE(o.created_at, d.created_at) DESC`;
+
+  return rows.map((r) => {
+    const state = deriveState(r);
+    return {
+      id: r.id,
+      code: r.code,
+      kind: r.newsletter_email ? "newsletter" : "loyalty",
+      email: r.newsletter_email ?? r.customer_email ?? "",
+      valueCents: r.value,
+      minSubtotalCents: r.min_subtotal_cents,
+      createdAt: new Date(r.created_at).toISOString(),
+      endsAt: r.ends_at ? new Date(r.ends_at).toISOString() : null,
+      // Used wins over expired: a spent coupon stays "used" after its date.
+      state: r.redemption_count > 0 ? "used" : state === "expired" || state === "disabled" ? state : "unused",
+      order:
+        r.order_id && r.order_number != null && r.order_status && r.order_created_at
+          ? { id: r.order_id, number: r.order_number, status: r.order_status, createdAt: new Date(r.order_created_at).toISOString() }
+          : null,
+    };
+  });
 }
 
 /**

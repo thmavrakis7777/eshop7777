@@ -8,6 +8,7 @@ import { DYNAMIC_LISTING_PATHS } from "@/lib/dynamic-listings";
 import {
   CartError,
   isCartId,
+  removeDiscount,
   setCartAddresses,
   setCartEmail,
   setShippingMethod,
@@ -36,6 +37,8 @@ function mapCheckoutError(err: unknown): string {
         return "Ένα προϊόν στο καλάθι σας δεν είναι πλέον διαθέσιμο στην ποσότητα που ζητήσατε.";
       case "on_order_payment":
         return "Για προϊόντα κατόπιν παραγγελίας η πληρωμή γίνεται μόνο με αντικαταβολή. Επιλέξτε αντικαταβολή και ολοκληρώστε την παραγγελία.";
+      case "discount_unavailable":
+        return "Ο κωδικός έκπτωσης δεν ισχύει πλέον: έχει ήδη χρησιμοποιηθεί ή έχει λήξει. Τον αφαιρέσαμε από το καλάθι. Ελέγξτε το νέο σύνολο και ολοκληρώστε την παραγγελία.";
       case "empty_cart":
         return "Το καλάθι σας είναι άδειο.";
       case "missing_details":
@@ -185,7 +188,8 @@ export async function setShippingMethodAction(optionId: string): Promise<Checkou
 
 export type CheckoutCompleteResult =
   | { ok: true; orderId: string; displayId: number }
-  | { ok: false; error: string };
+  // `cart` only when the attempt changed it (a dead discount code removed).
+  | { ok: false; error: string; cart?: Cart | null };
 
 /**
  * Places the order.
@@ -228,6 +232,10 @@ export async function completeCheckoutAction(
   try {
     order = await completeOrder(cartId, customerId, paymentMethodCode, normalizeOrderNote(options.note));
   } catch (err) {
+    if (err instanceof CheckoutError && err.code === "discount_unavailable") {
+      await removeDiscount(cartId);
+      return { ok: false, error: mapCheckoutError(err), cart: await getCart() };
+    }
     return { ok: false, error: mapCheckoutError(err) };
   }
 

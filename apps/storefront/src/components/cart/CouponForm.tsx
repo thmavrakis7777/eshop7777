@@ -40,6 +40,11 @@ export function CouponForm({
             <span className="text-ink tabular-nums">−{formatPrice(discountTotal)}</span>
           </div>
         )}
+        {discountTotal.amount === 0 && (
+          <p className="text-xs text-danger">
+            Το καλάθι σας δεν φτάνει το ελάχιστο ποσό για αυτόν τον κωδικό.
+          </p>
+        )}
         <button
           type="button"
           className="w-fit text-ink-muted hover:text-ink hover:underline disabled:opacity-50"

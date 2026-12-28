@@ -19,6 +19,9 @@ import {
   deliveredThankYouText,
 } from "@/lib/email/templates";
 import type { OrderEmailData } from "@/lib/db/order-email";
+import type { WelcomeCoupon } from "@/lib/db/newsletter";
+import { SHOP_TIME_ZONE } from "@/lib/dates";
+import { WELCOME_COUPON_MIN_LABEL, WELCOME_COUPON_VALUE_LABEL } from "@/lib/welcome-coupon";
 
 /**
  * The centralized transactional email service — the only place anything in
@@ -123,13 +126,23 @@ const NEWSLETTER_DEFAULTS = {
  * always appended, always built server-side from this specific recipient's
  * own token, so there is no way to edit it away or point it at someone
  * else's subscription.
+ *
+ * With a welcome coupon, the subject announces it and the code sits between
+ * the body and the button; neither is editable copy, so the email always
+ * states the coupon that was really issued. Returns whether it was sent.
  */
-export async function sendNewsletterConfirmationEmail(to: string, unsubscribeToken: string): Promise<void> {
+export async function sendNewsletterConfirmationEmail(
+  to: string,
+  unsubscribeToken: string,
+  coupon: WelcomeCoupon | null
+): Promise<boolean> {
   const { storeName } = await getBranding();
   const settings = await getSiteSettings();
   const unsubscribeUrl = `${siteUrl}/newsletter/apengrafi?token=${encodeURIComponent(unsubscribeToken)}`;
 
-  const subject = settings?.newsletterSubject?.trim() || NEWSLETTER_DEFAULTS.subject(storeName);
+  const subject = coupon
+    ? `Το κουπόνι σας ${WELCOME_COUPON_VALUE_LABEL} από το ${storeName}`
+    : settings?.newsletterSubject?.trim() || NEWSLETTER_DEFAULTS.subject(storeName);
   const heading = settings?.newsletterHeading?.trim() || NEWSLETTER_DEFAULTS.heading(storeName);
   const body = settings?.newsletterBody?.trim() || NEWSLETTER_DEFAULTS.body;
   const buttonText = settings?.newsletterButtonText?.trim() || null;
@@ -142,18 +155,31 @@ export async function sendNewsletterConfirmationEmail(to: string, unsubscribeTok
       ? `<p style="margin:0 0 20px"><a href="${escapeHtml(buttonUrl)}" style="display:inline-block;background:#1c1b19;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px">${escapeHtml(buttonText)}</a></p>`
       : "";
 
-  await send({
+  const couponTerms = coupon
+    ? `Ισχύει για μία αγορά από ${WELCOME_COUPON_MIN_LABEL}, έως ${new Intl.DateTimeFormat("el-GR", { dateStyle: "long", timeZone: SHOP_TIME_ZONE }).format(coupon.endsAt)}. Γράψτε τον κωδικό στο καλάθι, στο «Κωδικός έκπτωσης».`
+    : "";
+  const couponHtml = coupon
+    ? `<div style="margin:0 0 20px;padding:20px;border:1px dashed #b5502e;border-radius:8px;background:#f5f4f1;text-align:center">
+         <p style="margin:0;font-size:14px;color:#1c1b19">Το δώρο σας: <strong>${WELCOME_COUPON_VALUE_LABEL} έκπτωση</strong></p>
+         <p style="margin:10px 0;font-size:24px;font-weight:700;letter-spacing:1px;color:#b5502e">${escapeHtml(coupon.code)}</p>
+         <p style="margin:0;font-size:13px;line-height:1.6;color:#6b6862">${escapeHtml(couponTerms)}</p>
+       </div>`
+    : "";
+
+  return send({
     to,
     subject,
     fromOverride: settings?.newsletterFromEmail ?? undefined,
     text:
       `${body}\n\n` +
+      (coupon ? `Το δώρο σας: ${WELCOME_COUPON_VALUE_LABEL} έκπτωση με τον κωδικό ${coupon.code}\n${couponTerms}\n\n` : "") +
       (buttonText && buttonUrl ? `${buttonText}: ${buttonUrl}\n\n` : "") +
       (footer ? `${footer}\n\n` : "") +
       `Διαγραφή από το newsletter: ${unsubscribeUrl}`,
     html: await simpleShell(
       heading,
       `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">${escapeHtml(body)}</p>
+       ${couponHtml}
        ${buttonHtml}
        ${footer ? `<p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#6b6862">${escapeHtml(footer)}</p>` : ""}
        <p style="margin:20px 0 0;padding-top:16px;border-top:1px solid #e7e5e1;font-size:12px;color:#8890999a"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#8890999a;text-decoration:underline">Διαγραφή από το newsletter</a></p>`,

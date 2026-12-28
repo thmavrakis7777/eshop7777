@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { ChevronRightIcon } from "@/components/ui/Icons";
 import { subscribeToNewsletterAction } from "@/lib/actions/newsletter";
+import { NEWSLETTER_MESSAGES } from "@/lib/welcome-coupon";
 
 /**
  * Compact "follow us" signup for the footer — a separate, extra entry point
@@ -32,11 +33,11 @@ export function FooterNewsletterForm({ className = "mt-3 max-w-xs" }: { classNam
         setResult({ kind: "error", text: res.error });
         return;
       }
-      if (res.status === "already_subscribed") {
-        setResult({ kind: "error", text: "Αυτό το email είναι ήδη μέλος της οικογένειας MAVRAKIS HOME." });
+      if (res.status === "already_subscribed" || res.status === "email_failed") {
+        setResult({ kind: "error", text: NEWSLETTER_MESSAGES[res.status] });
         return;
       }
-      setResult({ kind: "success", text: "Καλώς ήρθατε στην οικογένεια MAVRAKIS HOME! Θα μαθαίνετε πρώτοι για νέα προϊόντα και προσφορές." });
+      setResult({ kind: "success", text: NEWSLETTER_MESSAGES[res.status] });
       setEmail("");
     });
   }

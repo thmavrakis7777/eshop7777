@@ -66,6 +66,8 @@ function mapCartError(err: unknown): string {
         return "Δεν υπάρχει αρκετό απόθεμα για αυτή την ποσότητα.";
       case "expired_code":
         return "Ο κωδικός έχει λήξει.";
+      case "used_code":
+        return "Ο κωδικός έχει ήδη χρησιμοποιηθεί.";
       case "invalid_code":
         return "Ο κωδικός δεν είναι έγκυρος.";
       case "min_subtotal":
