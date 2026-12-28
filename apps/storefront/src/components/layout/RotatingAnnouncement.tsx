@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { COUPON_BAND_ID, hasCouponBand } from "@/lib/coupon-band";
 import { WELCOME_COUPON_MIN_LABEL, WELCOME_COUPON_VALUE_LABEL } from "@/lib/welcome-coupon";
 
-const SECONDS_EACH = 5;
+const SECONDS_EACH = 4;
 
 const layer = "col-start-1 row-start-1 text-balance transition-[opacity,visibility] duration-500 motion-reduce:transition-none";
 const shown = "visible opacity-100";
