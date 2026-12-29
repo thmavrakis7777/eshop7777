@@ -88,20 +88,31 @@ export function StatCard({
   value,
   hint,
   tone = "neutral",
+  href,
 }: {
   label: string;
   value: string;
   hint?: string;
+  /** Makes the whole card a link to the list behind the number. */
+  href?: string;
   tone?: "neutral" | "warning" | "danger";
 }) {
   const valueTone =
     tone === "danger" ? "text-danger" : tone === "warning" ? "text-accent" : "text-ink";
-  return (
-    <div className="rounded-lg border border-border bg-bg px-5 py-4">
+  const body = (
+    <>
       <div className="text-xs font-medium text-ink-muted">{label}</div>
       <div className={`mt-1.5 font-display text-2xl tabular-nums ${valueTone}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-ink-muted">{hint}</div>}
-    </div>
+    </>
+  );
+  const box = "rounded-lg border border-border bg-bg px-5 py-4";
+  return href ? (
+    <Link href={href} className={`block ${box} transition-colors duration-120 hover:border-ink`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
   );
 }
 
@@ -227,12 +238,12 @@ export function Td({
 /** Every row is a link — the whole row is the target, not just the first cell. */
 export function LinkedRow({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <tr className="group transition-colors last:[&>td]:border-b-0 hover:bg-surface">
+    <tr className="group relative transition-colors last:[&>td]:border-b-0 hover:bg-surface">
       {children}
       <td className="w-10 border-b border-border px-2 text-right">
         <Link
           href={href}
-          className="inline-flex h-full w-full items-center justify-end text-ink-muted transition-colors group-hover:text-ink"
+          className="inline-flex h-full w-full items-center justify-end text-ink-muted transition-colors group-hover:text-ink after:absolute after:inset-0"
           aria-label="Άνοιγμα"
         >
           →

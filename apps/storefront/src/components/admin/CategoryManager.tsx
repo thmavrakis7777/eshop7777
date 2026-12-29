@@ -39,9 +39,11 @@ function slugFromName(name: string): string {
 
 export function CategoryManager({
   categories,
+  initialSearch = "",
   hiddenFromSearchIds = [],
 }: {
   categories: AdminCategory[];
+  initialSearch?: string;
   /**
    * Categories the storefront currently keeps out of Google (no active
    * product in them or below — lib/category-visibility.ts). Shown as a label
@@ -56,7 +58,7 @@ export function CategoryManager({
   const [editing, setEditing] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminCategory | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
 
   // Typed search: a category matches by name or slug, accents and case
   // ignored («καμινετα» finds «Καμινέτα»). Its parents stay listed (dimmed)

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { AdminQuickSearch, type QuickScreen } from "@/components/admin/AdminQuickSearch";
+import { SearchIcon } from "@/components/ui/Icons";
 
 /**
  * The admin chrome: a fixed sidebar on desktop, a slide-over on small screens.
@@ -41,6 +43,7 @@ export const NAV: NavGroup[] = [
       { label: "Παραγγελίες", href: "/admin/orders" },
       { label: "Πελάτες", href: "/admin/customers" },
       { label: "Εκπτώσεις", href: "/admin/discounts" },
+      { label: "Στατιστικά", href: "/admin/insights" },
     ],
   },
   {
@@ -59,6 +62,32 @@ export const NAV: NavGroup[] = [
     ],
   },
   { title: "Ρυθμίσεις", items: [{ label: "Ρυθμίσεις", href: "/admin/settings" }] },
+];
+
+// The quick search also finds screens that have no sidebar entry of their
+// own, and any screen by what is done there.
+const SCREENS: QuickScreen[] = [
+  ...NAV.flatMap((g) => g.items).map((item) => ({
+    ...item,
+    words: {
+      "/admin/discounts": "κουπόνια κωδικοί",
+      "/admin/insights": "τι ψάχνουν αναζητήσεις δεδομένα",
+      "/admin/content/layout": "μπάρα ανακοίνωσης υποσέλιδο κεφαλίδα τηλέφωνο",
+      "/admin/content/navigation": "μενού",
+      "/admin/content/media": "εικόνες φωτογραφίες",
+      "/admin/content/pages": "όροι επιστροφές faq επικοινωνία",
+      "/admin/journal": "άρθρα οδηγοί blog",
+      "/admin/inventory": "στοκ stock",
+    }[item.href],
+  })),
+  { label: "Νέο προϊόν", href: "/admin/products/new", words: "προσθήκη" },
+  { label: "Κατηγορίες Journal", href: "/admin/journal/categories" },
+  { label: "Ρυθμίσεις: Email", href: "/admin/settings/email" },
+  { label: "Ρυθμίσεις: Αποστολές", href: "/admin/settings/shipping", words: "μεταφορικά παράδοση παραλαβή" },
+  { label: "Ρυθμίσεις: Πληρωμές", href: "/admin/settings/payments", words: "αντικαταβολή κατάθεση κάρτα" },
+  { label: "Ρυθμίσεις: Αναζήτηση", href: "/admin/settings/search", words: "συνώνυμα" },
+  { label: "Ρυθμίσεις: Analytics", href: "/admin/settings/analytics", words: "google meta pixel" },
+  { label: "Ρυθμίσεις: Διαχειριστές", href: "/admin/settings/users", words: "χρήστες κωδικός" },
 ];
 
 const BOTTOM_BAR = [
@@ -157,9 +186,25 @@ export function AdminShell({
 }) {
   const pathname = usePathname() ?? "/admin";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      // By physical key as well: on a Greek keyboard layout Ctrl+K is «κ».
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === "KeyK" || e.key === "k")) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <div className="min-h-screen bg-surface/40">
+      {searchOpen && <AdminQuickSearch screens={SCREENS} onClose={closeSearch} />}
+
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-bg lg:flex">
         <div className="flex h-14 items-center border-b border-border px-5">
@@ -169,6 +214,17 @@ export function AdminShell({
               Admin
             </span>
           </Link>
+        </div>
+        <div className="px-3 pt-4">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex w-full items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-ink-muted transition-colors hover:border-ink hover:text-ink"
+          >
+            <SearchIcon className="h-4 w-4 shrink-0" />
+            Αναζήτηση
+            <kbd className="ml-auto font-sans text-xs">Ctrl K</kbd>
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-5">
           <NavLinks pathname={pathname} />
@@ -212,6 +268,14 @@ export function AdminShell({
         <Link href="/admin" className="font-display text-base">
           {storeName} <span className="text-xs text-ink-muted uppercase">Admin</span>
         </Link>
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Αναζήτηση παντού"
+          className="ml-auto rounded-md p-2 text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+        >
+          <SearchIcon className="h-5 w-5" />
+        </button>
       </header>
 
       {menuOpen && (

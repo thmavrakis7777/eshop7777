@@ -1,5 +1,6 @@
 import "server-only";
 import { sql, transaction, type Tx } from "@/lib/db/client";
+import { orderMatches } from "@/lib/admin/search-sql";
 
 /**
  * Order management for the admin.
@@ -68,8 +69,6 @@ export async function listOrders(filters: OrderFilters = {}): Promise<{
   const perPage = Math.min(100, Math.max(10, filters.perPage ?? 25));
   const offset = (page - 1) * perPage;
   const q = filters.q?.trim();
-  // A bare number is almost always an order number, not a search term.
-  const asNumber = q && /^\d+$/.test(q) ? Number(q) : null;
 
   const rows = (await sql`
     SELECT o.id, o.order_number, o.email, o.status, o.payment_status,
@@ -85,13 +84,7 @@ export async function listOrders(filters: OrderFilters = {}): Promise<{
        ${filters.paymentStatus && filters.paymentStatus !== "all"
          ? sql`AND o.payment_status = ${filters.paymentStatus}`
          : sql``}
-       ${q
-         ? asNumber != null
-           ? sql`AND o.order_number = ${asNumber}`
-           : sql`AND (o.email ILIKE ${"%" + q + "%"}
-                      OR o.shipping_address->>'last_name' ILIKE ${"%" + q + "%"}
-                      OR o.shipping_address->>'first_name' ILIKE ${"%" + q + "%"})`
-         : sql``}
+       ${q ? sql`AND ${orderMatches(q)}` : sql``}
      ORDER BY o.created_at DESC
      LIMIT ${perPage} OFFSET ${offset}`) as unknown as Array<{
     id: string; order_number: number; email: string; status: OrderStatus;

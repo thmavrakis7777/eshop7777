@@ -290,6 +290,19 @@ signs it out everywhere immediately.
 **Εκπτώσεις** — discount codes: percentage or fixed amount, minimum cart
 value, expiry, usage limits.
 
+**Στατιστικά** — what customers type in the shop's search, what they
+searched for and did not find, what goes into carts, and who is waiting for a
+sold-out product. At the top: how far each cart got (cart → checkout →
+email → address → shipping → order), where people stopped and what those carts
+were worth, and what blocked them in the checkout. Orders you delete do not
+count as sales. Search terms are anonymous daily counts, recorded only on
+the live site, since 0058 went live. Emails and phone numbers typed there are
+never stored.
+
+**Search everything**: Ctrl+K on any admin page (the magnifier on a phone)
+finds products, orders, customers, categories, articles, coupons and admin
+screens.
+
 ---
 
 ## Σελίδες, Πολυμέσα, SEO

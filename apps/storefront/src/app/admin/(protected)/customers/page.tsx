@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getMarketingConsentCount, listCustomers } from "@/lib/admin/customers";
 import { getAdminUser } from "@/lib/admin/auth";
+import { FilterForm } from "@/components/admin/ui/FilterForm";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import {
   Badge,
   EmptyState,
@@ -30,7 +32,6 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
     getMarketingConsentCount(),
     getAdminUser(),
   ]);
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
   // Paging keeps the search — otherwise page 2 of a search is page 2 of everything.
   const pageHref = (n: number) =>
     `/admin/customers?${new URLSearchParams({ ...(q ? { q } : {}), page: String(n) }).toString()}`;
@@ -55,7 +56,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
         }
       />
 
-      <form method="get" className="mb-5 flex flex-wrap gap-2 sm:flex-nowrap">
+      <FilterForm action="/admin/customers" className="mb-5 flex flex-wrap gap-2 sm:flex-nowrap">
         <input
           type="search"
           name="q"
@@ -72,7 +73,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
             Καθαρισμός
           </Link>
         )}
-      </form>
+      </FilterForm>
 
       {customers.length === 0 ? (
         <EmptyState
@@ -145,31 +146,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
               ))}
             </tbody>
           </Table>
-          {totalPages > 1 && (
-            <nav className="mt-5 flex items-center justify-between text-sm" aria-label="Σελιδοποίηση">
-              <span className="text-ink-muted">
-                Σελίδα {page} από {totalPages}
-              </span>
-              <div className="flex gap-2">
-                {page > 1 && (
-                  <Link
-                    href={pageHref(page - 1)}
-                    className="rounded-md border border-border px-3 py-1.5 hover:bg-surface"
-                  >
-                    Προηγούμενη
-                  </Link>
-                )}
-                {page < totalPages && (
-                  <Link
-                    href={pageHref(page + 1)}
-                    className="rounded-md border border-border px-3 py-1.5 hover:bg-surface"
-                  >
-                    Επόμενη
-                  </Link>
-                )}
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} perPage={perPage} total={total} href={pageHref} />
         </>
       )}
     </>

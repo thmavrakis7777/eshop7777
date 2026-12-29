@@ -9,7 +9,14 @@ import { PageHeader } from "@/components/admin/ui/primitives";
 
 export const metadata = { title: "Κατηγορίες" };
 
-export default async function AdminCategoriesPage() {
+export default async function AdminCategoriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  // Set by the quick search: opens the list already narrowed to one category.
+  const rawQ = (await searchParams).q;
+  const q = (Array.isArray(rawQ) ? rawQ[0] : rawQ) ?? "";
   const [categories, dynamicCounts, newArrivalWindowDays, hiddenFromSearchIds] = await Promise.all([
     listCategoryTree(),
     countDynamicCollections(),
@@ -42,7 +49,7 @@ export default async function AdminCategoriesPage() {
         <p className="mb-3 text-xs text-ink-muted">
           Χειροκίνητες — εσύ αποφασίζεις ποιο προϊόν ανήκει πού.
         </p>
-        <CategoryManager categories={categories} hiddenFromSearchIds={hiddenFromSearchIds} />
+        <CategoryManager key={q} initialSearch={q} categories={categories} hiddenFromSearchIds={hiddenFromSearchIds} />
       </section>
     </>
   );

@@ -1,5 +1,6 @@
 import "server-only";
 import { sql, transaction, type Tx } from "@/lib/db/client";
+import { productMatches } from "@/lib/admin/search-sql";
 import { normalizeSearchText } from "@/lib/search";
 import { daysSince } from "@/lib/dates";
 import { publicImageUrl } from "@/lib/storage/urls";
@@ -52,29 +53,44 @@ export type ProductListFilters = {
   dynamic?: "sale" | "new";
   /** Only the products ticked «Best sellers» in the product editor. */
   bestSellersOnly?: boolean;
+  /** Products with this detail still empty. */
+  missing?: ProductGap;
   sort?: "newest" | "title" | "price-asc" | "price-desc" | "stock-asc";
   page?: number;
   perPage?: number;
 };
 
-function orderBy(sort: ProductListFilters["sort"]) {
-  switch (sort) {
-    case "title": return sql`ORDER BY p.title COLLATE "el-GR-x-icu" ASC`;
-    case "price-asc": return sql`ORDER BY min_price_cents ASC NULLS LAST`;
-    case "price-desc": return sql`ORDER BY min_price_cents DESC NULLS LAST`;
-    case "stock-asc": return sql`ORDER BY total_stock ASC`;
-    default: return sql`ORDER BY p.created_at DESC`;
+export const PRODUCT_GAPS = ["ean", "weight", "image", "description", "seo"] as const;
+export type ProductGap = (typeof PRODUCT_GAPS)[number];
+
+function missingClause(gap: ProductGap) {
+  switch (gap) {
+    case "ean":
+      return sql`EXISTS (SELECT 1 FROM shop.product_variant v
+                       WHERE v.product_id = p.id AND v.is_active AND COALESCE(v.ean, '') = '')`;
+    case "weight": return sql`p.weight_grams IS NULL`;
+    case "image": return sql`NOT EXISTS (SELECT 1 FROM shop.product_image i WHERE i.product_id = p.id)`;
+    case "description": return sql`COALESCE(btrim(p.description), '') = ''`;
+    case "seo":
+      return sql`NOT EXISTS (SELECT 1 FROM shop.seo_meta s
+                           WHERE s.resource_type = 'product' AND s.resource_id = p.id::text
+                             AND COALESCE(s.seo_title, '') <> '' AND COALESCE(s.meta_description, '') <> '')`;
   }
 }
 
-/**
- * Search matches title, slug or SKU. Deliberately ILIKE rather than the
- * storefront's Greek fuzzy ranking: an operator looking for a product knows
- * what it is called, and wants "τηγ" to narrow the list predictably, not to
- * be reordered by relevance tiers. Accent-insensitivity still matters though,
- * so the query is folded the same way the storefront folds it and compared
- * against a folded title.
- */
+// Always ends in p.id: rows that tie (same stock, same price) would otherwise
+// be free to repeat on one page and go missing from the next.
+function orderBy(sort: ProductListFilters["sort"]) {
+  switch (sort) {
+    case "title": return sql`ORDER BY p.title COLLATE "el-GR-x-icu" ASC, p.id`;
+    case "price-asc": return sql`ORDER BY min_price_cents ASC NULLS LAST, p.id`;
+    case "price-desc": return sql`ORDER BY min_price_cents DESC NULLS LAST, p.id`;
+    case "stock-asc": return sql`ORDER BY total_stock ASC, p.id`;
+    default: return sql`ORDER BY p.created_at DESC, p.id`;
+  }
+}
+
+/** Text search: see productMatches (lib/admin/search-sql.ts). */
 export async function listProducts(filters: ProductListFilters = {}): Promise<{
   products: AdminProductRow[];
   total: number;
@@ -84,9 +100,6 @@ export async function listProducts(filters: ProductListFilters = {}): Promise<{
   const page = Math.max(1, filters.page ?? 1);
   const perPage = Math.min(100, Math.max(10, filters.perPage ?? 25));
   const offset = (page - 1) * perPage;
-
-  const q = filters.q?.trim();
-  const folded = q ? normalizeSearchText(q) : null;
 
   const rows = (await sql`
     SELECT p.id, p.slug, p.title, p.is_active, p.created_at,
@@ -129,16 +142,8 @@ export async function listProducts(filters: ProductListFilters = {}): Promise<{
                             WHERE v.product_id = p.id
                               AND v.stock_quantity > 0 AND v.stock_quantity <= 5)`
          : sql``}
-       ${folded
-         ? sql`AND (
-                 translate(lower(p.title), 'άέήίόύώΐΰϊϋς', 'αεηιουωιυιυσ') LIKE ${"%" + folded + "%"}
-                 OR p.slug ILIKE ${"%" + q + "%"}
-                 OR p.internal_code ILIKE ${"%" + q + "%"}
-                 OR EXISTS (SELECT 1 FROM shop.product_variant v
-                             WHERE v.product_id = p.id
-                               AND (v.sku ILIKE ${"%" + q + "%"} OR v.ean LIKE ${"%" + q + "%"}))
-               )`
-         : sql``}
+       ${filters.missing ? sql`AND ${missingClause(filters.missing)}` : sql``}
+       AND ${productMatches(filters.q)}
      ${orderBy(filters.sort)}
      LIMIT ${perPage} OFFSET ${offset}
   `) as unknown as Array<{

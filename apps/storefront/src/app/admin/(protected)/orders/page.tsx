@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { listOrders, type OrderStatus, type PaymentStatus } from "@/lib/admin/orders";
+import { FilterForm } from "@/components/admin/ui/FilterForm";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import {
   EmptyState, LinkedRow, MobileList, MobileRow, PageHeader, StatusBadge, Table, Td, Th, formatDateTime, money,
 } from "@/components/admin/ui/primitives";
@@ -22,7 +24,6 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const deletedOrderNumber = one(sp.deleted);
 
   const { orders, total, perPage } = await listOrders({ q, status, paymentStatus, page });
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
   const hasFilters = Boolean(q || status !== "all" || paymentStatus !== "all");
 
   // Paging keeps the current filters — otherwise page 2 of a search is page 2 of everything.
@@ -45,10 +46,10 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         </p>
       )}
 
-      <form method="get" className="mb-5 flex flex-wrap items-center gap-2">
+      <FilterForm action="/admin/orders" className="mb-5 flex flex-wrap items-center gap-2">
         <input
           type="search" name="q" defaultValue={q}
-          placeholder="Αριθμός παραγγελίας, email ή όνομα…"
+          placeholder="Αριθμός, όνομα, κινητό ή email…"
           aria-label="Αναζήτηση παραγγελιών"
           className="min-w-0 flex-1 basis-full sm:min-w-[16rem] sm:basis-auto rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
         />
@@ -70,12 +71,12 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           <option value="refunded">Επιστροφή</option>
         </select>
         <button type="submit" className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-surface">
-          Εφαρμογή
+          Αναζήτηση
         </button>
         {hasFilters && (
           <Link href="/admin/orders" className="px-2 text-sm text-ink-muted hover:text-ink">Καθαρισμός</Link>
         )}
-      </form>
+      </FilterForm>
 
       {orders.length === 0 ? (
         <EmptyState
@@ -129,23 +130,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               ))}
             </tbody>
           </Table>
-          {totalPages > 1 && (
-            <nav className="mt-5 flex items-center justify-between text-sm" aria-label="Σελιδοποίηση">
-              <span className="text-ink-muted">Σελίδα {page} από {totalPages}</span>
-              <div className="flex gap-2">
-                {page > 1 && (
-                  <Link href={pageHref(page - 1)} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface">
-                    Προηγούμενη
-                  </Link>
-                )}
-                {page < totalPages && (
-                  <Link href={pageHref(page + 1)} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface">
-                    Επόμενη
-                  </Link>
-                )}
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} perPage={perPage} total={total} href={pageHref} />
         </>
       )}
     </>

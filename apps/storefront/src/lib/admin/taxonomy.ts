@@ -1,7 +1,7 @@
 import "server-only";
 import { sql, transaction } from "@/lib/db/client";
 import { MAX_CATEGORY_DEPTH } from "@/lib/category-depth";
-import { normalizeSearchText } from "@/lib/search";
+import { productMatches } from "@/lib/admin/search-sql";
 import type { FaqItem } from "@/lib/types";
 
 /**
@@ -628,9 +628,12 @@ export type InventoryRow = {
   lengthStepCm: number | null;
 };
 
-export async function listInventory(filters: { q?: string; view?: "all" | "low" | "out" } = {}): Promise<InventoryRow[]> {
-  const q = filters.q?.trim();
-  const folded = q ? normalizeSearchText(q) : null;
+const INVENTORY_PER_PAGE = 50;
+
+export async function listInventory(
+  filters: { q?: string; view?: "all" | "low" | "out"; page?: number } = {}
+): Promise<{ rows: InventoryRow[]; total: number; perPage: number }> {
+  const offset = (Math.max(1, filters.page ?? 1) - 1) * INVENTORY_PER_PAGE;
 
   const rows = (await sql`
     SELECT v.id AS variant_id, p.id AS product_id, p.title AS product_title,
@@ -640,7 +643,8 @@ export async function listInventory(filters: { q?: string; view?: "all" | "low" 
                JOIN shop.cart c ON c.id = ci.cart_id
               WHERE ci.variant_id = v.id AND c.status = 'active'), 0)::int AS reserved_in_carts,
            (SELECT COUNT(*) > 1 FROM shop.product_variant v2 WHERE v2.product_id = p.id) AS has_siblings,
-           p.length_step_cm
+           p.length_step_cm,
+           COUNT(*) OVER () AS total_count
       FROM shop.product_variant v
       JOIN shop.product p ON p.id = v.product_id
      WHERE TRUE
@@ -648,18 +652,15 @@ export async function listInventory(filters: { q?: string; view?: "all" | "low" 
        ${filters.view === "low"
          ? sql`AND NOT v.allow_backorder AND v.stock_quantity > 0 AND v.stock_quantity <= 5`
          : sql``}
-       ${folded
-         ? sql`AND (translate(lower(p.title), 'άέήίόύώΐΰϊϋς', 'αεηιουωιυιυσ') LIKE ${"%" + folded + "%"}
-                    OR v.sku ILIKE ${"%" + q + "%"})`
-         : sql``}
-     ORDER BY v.stock_quantity ASC, p.title COLLATE "el-GR-x-icu"
-     LIMIT 300`) as unknown as Array<{
+       AND ${productMatches(filters.q)}
+     ORDER BY v.stock_quantity ASC, p.title COLLATE "el-GR-x-icu", v.id
+     LIMIT ${INVENTORY_PER_PAGE} OFFSET ${offset}`) as unknown as Array<{
     variant_id: string; product_id: string; product_title: string; variant_title: string;
     sku: string; stock_quantity: number; allow_backorder: boolean; is_active: boolean;
-    reserved_in_carts: number; has_siblings: boolean; length_step_cm: number | null;
+    reserved_in_carts: number; has_siblings: boolean; length_step_cm: number | null; total_count: string;
   }>;
 
-  return rows.map((r) => ({
+  const items = rows.map((r) => ({
     variantId: r.variant_id,
     productId: r.product_id,
     productTitle: r.product_title,
@@ -672,6 +673,7 @@ export async function listInventory(filters: { q?: string; view?: "all" | "low" 
     reservedInCarts: r.reserved_in_carts,
     hasSiblings: r.has_siblings,
   }));
+  return { rows: items, total: rows.length > 0 ? Number(rows[0].total_count) : 0, perPage: INVENTORY_PER_PAGE };
 }
 
 export type StockMovement = {

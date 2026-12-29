@@ -382,7 +382,8 @@ export async function completeOrder(
 
     // The cart is retired, not deleted — it is the audit trail of what was in
     // it, and order_item already holds the immutable snapshot.
-    await tx`UPDATE shop.cart SET status = 'completed' WHERE id = ${cartId}`;
+    // order_id ties it to the sale, for the admin's sales funnel (0059).
+    await tx`UPDATE shop.cart SET status = 'completed', order_id = ${order.id} WHERE id = ${cartId}`;
 
     return {
       id: order.id,

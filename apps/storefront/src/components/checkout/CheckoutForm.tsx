@@ -44,6 +44,7 @@ import { CheckoutOrderSummary } from "@/components/checkout/CheckoutOrderSummary
 import { EmptyCartState } from "@/components/cart/EmptyCartState";
 import { formatPrice } from "@/lib/format";
 import { trackInitiateCheckout } from "@/lib/analytics/track";
+import { issueForField, type CheckoutIssue } from "@/lib/checkout-issues";
 import { TRAFFIC_SOURCE_KEY } from "@/lib/traffic-source";
 import { splitStreetAndNumber } from "@/lib/address-format";
 import { detailsFromSavedAddress, findSavedAddress, type CheckoutPrefill } from "@/lib/checkout-prefill";
@@ -89,6 +90,11 @@ function validateInvoiceFields(f: InvoiceFormFields): InvoiceFormErrors {
   if (!isRequired(f.doy)) errors.doy = "Παρακαλώ συμπληρώστε το πεδίο";
   if (!isRequired(f.activity)) errors.activity = "Παρακαλώ συμπληρώστε το πεδίο";
   return errors;
+}
+
+// Counted for Admin → Στατιστικά. A beacon: never delays the checkout.
+function sendProgress(event: "opened" | CheckoutIssue) {
+  navigator.sendBeacon?.("/api/checkout/progress", JSON.stringify({ event }));
 }
 
 export function CheckoutForm({
@@ -150,6 +156,7 @@ export function CheckoutForm({
       itemIds: initialCart.items.map((i) => i.variantId),
       totalAmount: initialCart.total.amount,
     });
+    sendProgress("opened");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCart.id]);
 
@@ -674,10 +681,21 @@ export function CheckoutForm({
     }
   }
 
+  // Each problem counts once per visit, however many times the button is pressed.
+  const reportedIssues = useRef(new Set<CheckoutIssue>());
+  function reportIssue(issue: CheckoutIssue) {
+    if (reportedIssues.current.has(issue)) return;
+    reportedIssues.current.add(issue);
+    sendProgress(issue);
+  }
+
   function handleSubmit() {
     if (!canSubmit) {
       setSubmitAttempted(true);
       const firstInvalidId = findFirstInvalidFieldId();
+      if (firstInvalidId) reportIssue(issueForField(firstInvalidId));
+      else if (hasOverstockedItem) reportIssue("field:stock");
+      else if (!cart.hasShippingMethod && !detailsSaving && !shippingSaving) reportIssue("field:shipping");
       if (firstInvalidId) {
         const el = document.getElementById(firstInvalidId);
         el?.scrollIntoView({ behavior: "smooth", block: "center" });

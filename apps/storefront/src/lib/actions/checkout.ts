@@ -16,6 +16,8 @@ import {
 } from "@/lib/db/cart";
 import { CheckoutError, completeOrder, setOrderSource } from "@/lib/db/checkout";
 import { normalizeTrafficSource } from "@/lib/traffic-source";
+import type { CheckoutIssue } from "@/lib/checkout-issues";
+import { recordCheckoutIssue } from "@/lib/checkout-progress";
 import { CART_ID_COOKIE, getCart } from "@/lib/data/cart";
 import { getCustomerId } from "@/lib/data/customer";
 import { checkRateLimit, rateLimitKey } from "@/lib/auth/session";
@@ -56,6 +58,29 @@ function mapCheckoutError(err: unknown): string {
     if (err.code === "not_found") return "Δεν είναι διαθέσιμη αυτή η μέθοδος αποστολής. Δοκιμάστε ξανά.";
   }
   return "Κάτι πήγε στραβά. Δοκιμάστε ξανά.";
+}
+
+/** The same failure, as counted in Admin → Στατιστικά; null when it isn't a lost sale. */
+function checkoutIssue(err: unknown): CheckoutIssue | null {
+  if (!(err instanceof CheckoutError || err instanceof CartError)) return "error";
+  switch (err.code) {
+    case "insufficient_inventory":
+    case "on_order_payment":
+    case "discount_unavailable":
+    case "missing_details":
+    case "not_found":
+      return err.code;
+    case "already_completed":
+    case "empty_cart":
+      return null;
+    default:
+      return "error";
+  }
+}
+
+async function countFailure(err: unknown): Promise<void> {
+  const issue = checkoutIssue(err);
+  if (issue) await recordCheckoutIssue(issue);
 }
 
 async function requireCartId(): Promise<string | null> {
@@ -162,8 +187,10 @@ export async function updateCheckoutDetailsAction(details: CheckoutDetails): Pro
     await setCartAddresses(cartId, shippingAddress, billingAddress);
     const [cart, shippingOptions] = await Promise.all([getCart(), getShippingOptionsForCart(cartId)]);
     revalidatePath("/checkout");
+    if (cart && shippingOptions.length === 0) await recordCheckoutIssue("no_shipping");
     return cart ? { ok: true, cart, shippingOptions } : { ok: false, error: EXPIRED, cart: null };
   } catch (err) {
+    await countFailure(err);
     return { ok: false, error: mapCheckoutError(err), cart: await getCart() };
   }
 }
@@ -232,6 +259,7 @@ export async function completeCheckoutAction(
   try {
     order = await completeOrder(cartId, customerId, paymentMethodCode, normalizeOrderNote(options.note));
   } catch (err) {
+    await countFailure(err);
     if (err instanceof CheckoutError && err.code === "discount_unavailable") {
       await removeDiscount(cartId);
       return { ok: false, error: mapCheckoutError(err), cart: await getCart() };

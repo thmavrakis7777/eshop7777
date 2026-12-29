@@ -1,6 +1,14 @@
 import Link from "next/link";
-import { listCategoryOptions, listCollectionOptions, listProducts } from "@/lib/admin/products";
+import {
+  PRODUCT_GAPS,
+  listCategoryOptions,
+  listCollectionOptions,
+  listProducts,
+  type ProductGap,
+} from "@/lib/admin/products";
 import { ProductListTable } from "@/components/admin/ProductListTable";
+import { FilterForm } from "@/components/admin/ui/FilterForm";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/admin/ui/primitives";
 
 export const metadata = { title: "Προϊόντα" };
@@ -26,32 +34,32 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   // this list is exactly what /prosfores and /nea-afiksi will show.
   const rawDynamic = one(sp.dynamic);
   const dynamic = rawDynamic === "sale" || rawDynamic === "new" ? rawDynamic : undefined;
+  const rawMissing = one(sp.missing) as ProductGap | undefined;
+  const missing = rawMissing && PRODUCT_GAPS.includes(rawMissing) ? rawMissing : undefined;
+  const rawPerPage = Number(one(sp.per));
+  const per = rawPerPage === 50 || rawPerPage === 100 ? rawPerPage : 25;
   const page = Math.max(1, Number(one(sp.page) ?? 1) || 1);
 
   const [{ products, total, perPage }, categories, collections] = await Promise.all([
-    listProducts({ q, status, stock, categoryId, dynamic, sort, page }),
+    listProducts({ q, status, stock, categoryId, dynamic, missing, sort, page, perPage: per }),
     listCategoryOptions(),
     listCollectionOptions(),
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const hasFilters = Boolean(q || status !== "all" || stock !== "all" || categoryId || dynamic);
+  const hasFilters = Boolean(q || status !== "all" || stock !== "all" || categoryId || dynamic || missing);
 
-  // Preserves every other filter when one changes — otherwise switching sort
-  // would silently drop the search the operator just typed.
-  const withParam = (key: string, value: string) => {
+  // Paging keeps every filter; the form above the list sets them all at once.
+  const pageHref = (n: number) => {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
     if (status !== "all") next.set("status", status);
     if (stock !== "all") next.set("stock", stock);
     if (categoryId) next.set("category", categoryId);
     if (dynamic) next.set("dynamic", dynamic);
+    if (missing) next.set("missing", missing);
     if (sort !== "newest") next.set("sort", sort);
-    // Any change starts back on page 1 — except a page change itself, which
-    // is set below and must survive (deleting after setting killed «Επόμενη»).
-    next.delete("page");
-    if (value) next.set(key, value);
-    else next.delete(key);
+    if (per !== 25) next.set("per", String(per));
+    if (n > 1) next.set("page", String(n));
     return `/admin/products?${next.toString()}`;
   };
 
@@ -86,12 +94,13 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
         </div>
       )}
 
-      <form method="get" className="mb-5 flex flex-wrap items-center gap-2">
+      <FilterForm action="/admin/products" className="mb-5 flex flex-wrap items-center gap-2">
+        {dynamic && <input type="hidden" name="dynamic" value={dynamic} />}
         <input
           type="search"
           name="q"
           defaultValue={q}
-          placeholder="Αναζήτηση τίτλου, slug ή SKU…"
+          placeholder="Τίτλος, κωδικός, barcode ή μάρκα…"
           aria-label="Αναζήτηση προϊόντων"
           className="min-w-0 flex-1 basis-full sm:min-w-[16rem] sm:basis-auto rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
         />
@@ -121,18 +130,31 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <option value="price-desc">Τιμή ↓</option>
           <option value="stock-asc">Απόθεμα ↑</option>
         </Select>
+        <Select name="missing" value={missing ?? ""} label="Τι λείπει">
+          <option value="">Τι λείπει…</option>
+          <option value="ean">Χωρίς barcode</option>
+          <option value="weight">Χωρίς βάρος</option>
+          <option value="image">Χωρίς φωτογραφία</option>
+          <option value="description">Χωρίς περιγραφή</option>
+          <option value="seo">Χωρίς SEO</option>
+        </Select>
+        <Select name="per" value={String(per)} label="Προϊόντα ανά σελίδα">
+          <option value="25">25 ανά σελίδα</option>
+          <option value="50">50 ανά σελίδα</option>
+          <option value="100">100 ανά σελίδα</option>
+        </Select>
         <button
           type="submit"
           className="rounded-md border border-border px-3.5 py-2 text-sm font-medium text-ink hover:bg-surface"
         >
-          Εφαρμογή
+          Αναζήτηση
         </button>
         {hasFilters && (
           <Link href="/admin/products" className="px-2 text-sm text-ink-muted hover:text-ink">
             Καθαρισμός
           </Link>
         )}
-      </form>
+      </FilterForm>
 
       {products.length === 0 ? (
         <EmptyState
@@ -155,31 +177,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       ) : (
         <>
           <ProductListTable products={products} categories={categories} collections={collections} />
-          {totalPages > 1 && (
-            <nav className="mt-5 flex items-center justify-between text-sm" aria-label="Σελιδοποίηση">
-              <span className="text-ink-muted">
-                Σελίδα {page} από {totalPages}
-              </span>
-              <div className="flex gap-2">
-                {page > 1 && (
-                  <Link
-                    href={`${withParam("page", String(page - 1))}`}
-                    className="rounded-md border border-border px-3 py-1.5 hover:bg-surface"
-                  >
-                    Προηγούμενη
-                  </Link>
-                )}
-                {page < totalPages && (
-                  <Link
-                    href={`${withParam("page", String(page + 1))}`}
-                    className="rounded-md border border-border px-3 py-1.5 hover:bg-surface"
-                  >
-                    Επόμενη
-                  </Link>
-                )}
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} perPage={perPage} total={total} href={pageHref} />
         </>
       )}
     </>

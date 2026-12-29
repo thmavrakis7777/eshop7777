@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { SalesFunnel } from "@/lib/admin/dashboard";
-import { Card, SectionTitle } from "@/components/admin/ui/primitives";
+import { Card, SectionTitle, formatDate } from "@/components/admin/ui/primitives";
 import { trafficSourceLabel } from "@/lib/traffic-source";
 import type { PlacesUsage } from "@/lib/places-usage";
 
@@ -47,21 +47,61 @@ function PlacesUsageCard({ usage }: { usage: PlacesUsage }) {
   );
 }
 
-/**
- * «Πορεία πωλήσεων» on the dashboard (see getSalesFunnel). Plain bars and
- * numbers: with a few dozen carts a month, the counts matter more than the
- * percentages, so both are shown.
- */
-export function SalesFunnelCard({ funnel, placesUsage }: { funnel: SalesFunnel; placesUsage: PlacesUsage }) {
+/** The steps as bars. With a few dozen carts a month the counts matter more than the percentages, so both are shown. */
+export function FunnelSteps({ funnel }: { funnel: SalesFunnel }) {
+  const { reached } = funnel;
   const steps = [
-    { label: "Έβαλαν προϊόν στο καλάθι", value: funnel.withItems },
-    { label: "Ξεκίνησαν το checkout (έδωσαν email)", value: funnel.withEmail },
-    { label: "Έδωσαν διεύθυνση", value: funnel.withAddress },
-    { label: "Ολοκλήρωσαν παραγγελία", value: funnel.completed },
+    { label: "Έβαλαν προϊόν στο καλάθι", value: reached.cart },
+    { label: "Άνοιξαν το checkout", value: reached.checkout },
+    { label: "Έδωσαν email", value: reached.email },
+    { label: "Έδωσαν διεύθυνση", value: reached.address },
+    { label: "Διάλεξαν τρόπο αποστολής", value: reached.shipping },
+    { label: "Ολοκλήρωσαν παραγγελία", value: reached.completed },
   ];
-  const top = Math.max(funnel.withItems, 1);
+  const top = Math.max(reached.cart, 1);
   const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : "–");
 
+  return (
+    <Card className="min-w-0">
+      {reached.cart === 0 ? (
+        <p className="py-6 text-center text-sm text-ink-muted">Κανένα καλάθι σε αυτό το διάστημα.</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {steps.map((s, i) => (
+            <li key={s.label}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 text-ink">{s.label}</span>
+                <span className="shrink-0 tabular-nums text-ink">
+                  {i > 0 && (
+                    <span className="mr-2 text-xs text-ink-muted">
+                      {pct(s.value, steps[i - 1].value)}
+                      <span className="max-sm:sr-only"> του προηγούμενου</span>
+                    </span>
+                  )}
+                  <span className="font-semibold">{s.value}</span>
+                </span>
+              </div>
+              <div aria-hidden className="mt-1 h-2 rounded-full bg-surface">
+                <div className="h-2 rounded-full bg-accent" style={{ width: `${(s.value / top) * 100}%` }} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-4 text-xs text-ink-muted">
+        {!funnel.checkoutTracked
+          ? "Το «Άνοιξαν το checkout» μόλις άρχισε να μετράει: ως τώρα δείχνει μόνο όσους έδωσαν email. "
+          : funnel.checkoutTrackedSince
+            ? `Το «Άνοιξαν το checkout» μετράει από ${formatDate(funnel.checkoutTrackedSince)}: πριν, δείχνει μόνο όσους έδωσαν email. `
+            : ""}
+        Μετράει όλους, με ή χωρίς cookies, και τα δικά σας καλάθια. Οι παραγγελίες που διαγράψατε δεν μετράνε.
+      </p>
+    </Card>
+  );
+}
+
+/** «Πορεία πωλήσεων» on the dashboard (see getSalesFunnel). */
+export function SalesFunnelCard({ funnel, placesUsage }: { funnel: SalesFunnel; placesUsage: PlacesUsage }) {
   return (
     <section className="mt-8 min-w-0">
       <SectionTitle
@@ -82,31 +122,15 @@ export function SalesFunnelCard({ funnel, placesUsage }: { funnel: SalesFunnel; 
         Πορεία πωλήσεων
       </SectionTitle>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="min-w-0 lg:col-span-2">
-          {funnel.withItems === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-muted">Κανένα καλάθι σε αυτό το διάστημα.</p>
-          ) : (
-            <ol className="flex flex-col gap-3">
-              {steps.map((s, i) => (
-                <li key={s.label}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 text-ink">{s.label}</span>
-                    <span className="shrink-0 tabular-nums text-ink">
-                      <span className="font-semibold">{s.value}</span>
-                      {i > 0 && <span className="ml-2 text-xs text-ink-muted">{pct(s.value, steps[i - 1].value)} του προηγούμενου</span>}
-                    </span>
-                  </div>
-                  <div className="mt-1 h-2 rounded-full bg-surface">
-                    <div className="h-2 rounded-full bg-accent" style={{ width: `${(s.value / top) * 100}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="mt-4 text-xs text-ink-muted">
-            Μετράει όλους τους επισκέπτες, με ή χωρίς cookies. Περιλαμβάνει και δικές σας δοκιμές, αν κάνατε.
-          </p>
-        </Card>
+        <div className="min-w-0 lg:col-span-2">
+          <FunnelSteps funnel={funnel} />
+          <Link
+            href={`/admin/insights?days=${funnel.days}`}
+            className="mt-3 inline-block text-sm text-ink underline underline-offset-2 hover:text-accent"
+          >
+            Πού σταμάτησαν και γιατί
+          </Link>
+        </div>
 
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="p-0">

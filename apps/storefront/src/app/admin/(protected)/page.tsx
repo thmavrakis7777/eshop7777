@@ -63,24 +63,28 @@ export default async function AdminDashboard({
 
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
+          href="/admin/orders?status=pending"
           label="Εκκρεμείς παραγγελίες"
           value={String(metrics.pendingOrders)}
           hint={metrics.pendingOrders > 0 ? "Χρειάζονται επεξεργασία" : "Καμία εκκρεμότητα"}
           tone={metrics.pendingOrders > 0 ? "warning" : "neutral"}
         />
         <StatCard
+          href="/admin/inventory?view=low"
           label="Χαμηλό απόθεμα"
           value={String(metrics.lowStockCount)}
           hint="5 τεμάχια ή λιγότερα"
           tone={metrics.lowStockCount > 0 ? "warning" : "neutral"}
         />
         <StatCard
+          href="/admin/inventory?view=out"
           label="Εξαντλημένα"
           value={String(metrics.outOfStockCount)}
           hint="Προϊόντα ή χρώματα με απόθεμα 0"
           tone={metrics.outOfStockCount > 0 ? "danger" : "neutral"}
         />
         <StatCard
+          href="/admin/customers"
           label="Νέοι πελάτες"
           value={String(metrics.newCustomersThisWeek)}
           hint="Τελευταίες 7 ημέρες"

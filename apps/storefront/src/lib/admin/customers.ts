@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "@/lib/db/client";
+import { customerMatches } from "@/lib/admin/search-sql";
 import { LIVE_ORDER_PREDICATE } from "@/lib/db/catalog";
 import { SHOP_TIME_ZONE } from "@/lib/dates";
 
@@ -73,13 +74,7 @@ export async function listCustomers(filters: { q?: string; page?: number; perPag
            COUNT(*) OVER () AS total_count
       FROM shop.customer c
      WHERE TRUE
-       ${q
-         ? sql`AND (c.email ILIKE ${"%" + q + "%"}
-                    OR c.first_name ILIKE ${"%" + q + "%"}
-                    OR c.last_name ILIKE ${"%" + q + "%"}
-                    OR c.phone ILIKE ${"%" + q + "%"}
-                    OR c.order_phone ILIKE ${"%" + q.replace(/[\s\-.()]/g, "") + "%"})`
-         : sql``}
+       ${q ? sql`AND ${customerMatches(q)}` : sql``}
      ORDER BY GREATEST(c.created_at, c.last_order_at) DESC NULLS LAST
      LIMIT ${perPage} OFFSET ${offset}`) as unknown as Array<{
     id: string; email: string; first_name: string | null; last_name: string | null;

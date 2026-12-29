@@ -7,6 +7,7 @@ import { SearchIcon } from "@/components/ui/Icons";
 import { SearchResultRow } from "@/components/layout/SearchResultRow";
 import { SearchCallUs, SuggestedProducts } from "@/components/layout/SearchSuggestions";
 import { normalizeSearchText } from "@/lib/search";
+import { createSearchRecorder } from "@/lib/search-recorder";
 
 const MIN_QUERY_LENGTH = 2;
 // Was 250 ms while suggestions were a server action: Next sends those one
@@ -14,6 +15,12 @@ const MIN_QUERY_LENGTH = 2;
 // cancellable GET now (app/api/search/route.ts, SPD-10).
 const DEBOUNCE_MS = 150;
 const LISTBOX_ID = "search-listbox";
+
+// Counts the finished search for Admin → Στατιστικά. A beacon: it never
+// delays typing or navigation, and still leaves when the page closes.
+function sendSearch(term: string, opened: boolean) {
+  navigator.sendBeacon?.("/api/search/log", JSON.stringify({ q: term, opened }));
+}
 
 // Live-results dropdown backed by lib/search.ts's Greek-aware ranked search
 // (see lib/data/products.ts's searchProducts()) — the same function powering
@@ -39,6 +46,7 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
   // fresh data and suggestions stay live across visits.
   const seenResults = useRef(new Map<string, Product[]>());
   const containerRef = useRef<HTMLDivElement>(null);
+  const [recorder] = useState(() => createSearchRecorder(sendSearch));
 
   const trimmedQuery = query.trim();
   const belowMinLength = trimmedQuery.length < MIN_QUERY_LENGTH;
@@ -94,6 +102,7 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
         // request B (a longer, more specific query) can resolve before an
         // earlier, shorter request A that's still in flight.
         if (currentRequestId !== requestId.current) return;
+        recorder.settled(trimmedQuery);
         setResults(products);
         setIsOpen(true);
         setIsLoading(false);
@@ -108,7 +117,18 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
       // pointless — cancel it instead of letting it finish unread.
       inFlight.current?.abort();
     };
-  }, [trimmedQuery, belowMinLength]);
+  }, [trimmedQuery, belowMinLength, recorder]);
+
+  // Closing the panel, or the tab, ends the search in progress. After a
+  // submit or an opened product there is nothing left to send.
+  useEffect(() => {
+    const finish = () => recorder.finish();
+    window.addEventListener("pagehide", finish);
+    return () => {
+      window.removeEventListener("pagehide", finish);
+      finish();
+    };
+  }, [recorder]);
 
   // Best sellers for the empty box and for "nothing found". Only when the
   // panel opens, never on page load; without them the box works as before.
@@ -137,12 +157,14 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
 
   function goToResultsPage() {
     if (!trimmedQuery) return;
+    recorder.finish(trimmedQuery);
     setIsOpen(false);
     onNavigate?.();
     router.push(`/anazitisi?q=${encodeURIComponent(trimmedQuery)}`);
   }
 
   function goToProduct(product: Product) {
+    recorder.finish(trimmedQuery, true);
     setIsOpen(false);
     onNavigate?.();
     router.push(`/proionta/${product.handle}`);
@@ -310,6 +332,7 @@ export function SearchBox({ onNavigate, phone = null }: { onNavigate?: () => voi
                     optionId={`${LISTBOX_ID}-option-${i}`}
                     active={i === activeIndex}
                     onNavigate={() => {
+                      recorder.finish(trimmedQuery, true);
                       setIsOpen(false);
                       onNavigate?.();
                     }}

@@ -191,55 +191,83 @@ export async function getLowStockItems(limit = 8): Promise<LowStockItem[]> {
 }
 
 /**
- * «Πορεία πωλήσεων» (owner, 2026-12-18): where visitors drop out between
- * putting something in the cart and placing the order. Built on our own
- * cart and order rows, not on Google Analytics, so it counts every visitor,
- * cookies accepted or not.
+ * «Πορεία πωλήσεων» (owner, 2026-12-18, extended 2026-12-29): where visitors
+ * drop out between putting something in the cart and placing the order.
+ * Built on our own cart and order rows, not on Google Analytics, so it counts
+ * every visitor, cookies accepted or not.
  *
- * Steps, for carts created in the last `days` days:
- *  - withItems: a product went in (a completed cart counts even if its
- *    items were cleared when the order was placed);
- *  - withEmail: reached checkout and typed an email;
- *  - withAddress: gave both the email and a delivery address (each step
- *    counts only carts that passed the one before, so the bars only shrink);
- *  - completed: became an order.
- * Carts touched in the last hour are left out of the "stuck" products: that
- * visitor may still be shopping.
+ * Counts carts created in the last `days` days that hold (or sold) a
+ * product, each by the furthest step it reached; a step counts everyone who
+ * got at least that far, so the bars only shrink. Left out:
+ *  - completed carts whose order was deleted: the owner's test orders;
+ *  - 'abandoned' carts: a guest cart merged into the customer's own at
+ *    sign-in, so the same shopping is already counted there.
+ * Carts touched in the last hour are not «stopped»: that visitor may still
+ * be shopping.
  */
+export type FunnelStage = "cart" | "checkout" | "email" | "address" | "shipping" | "completed";
+const STAGES: FunnelStage[] = ["cart", "checkout", "email", "address", "shipping", "completed"];
+
 export type SalesFunnel = {
   days: number;
-  withItems: number;
-  withEmail: number;
-  withAddress: number;
-  completed: number;
+  /** Everyone who reached at least this step. */
+  reached: Record<FunnelStage, number>;
+  /** Carts that got this far and no further, and what they held. */
+  stopped: Array<{ stage: Exclude<FunnelStage, "completed">; carts: number; valueCents: number }>;
+  /** When opening the checkout page began to be recorded, if that is inside
+   *  the period: before it, only those who gave an email are known to have. */
+  checkoutTrackedSince: string | null;
+  checkoutTracked: boolean;
   stuckProducts: Array<{ title: string; slug: string | null; carts: number; atCheckout: number }>;
   orderSources: Array<{ source: string | null; orders: number }>;
 };
 
 export async function getSalesFunnel(days: number): Promise<SalesFunnel> {
   const since = sql`now() - make_interval(days => ${days})`;
-  const [steps] = (await sql`
-    SELECT
-      COUNT(*) FILTER (WHERE c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id))::int AS with_items,
-      COUNT(*) FILTER (WHERE c.email IS NOT NULL AND (c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id)))::int AS with_email,
-      COUNT(*) FILTER (WHERE c.shipping_address IS NOT NULL AND c.email IS NOT NULL AND (c.status = 'completed' OR EXISTS (SELECT 1 FROM shop.cart_item i WHERE i.cart_id = c.id)))::int AS with_address,
-      COUNT(*) FILTER (WHERE c.status = 'completed')::int AS completed
-    FROM shop.cart c
-    WHERE c.created_at >= ${since}`) as unknown as Array<{
-    with_items: number; with_email: number; with_address: number; completed: number;
+  const rows = (await sql`
+    WITH carts AS (
+      SELECT c.*, (SELECT SUM(i.unit_price_cents * i.quantity) FROM shop.cart_item i WHERE i.cart_id = c.id) AS value
+        FROM shop.cart c
+       WHERE c.created_at >= ${since}
+         AND (c.status = 'active' OR (c.status = 'completed' AND c.order_id IS NOT NULL))
+    ), staged AS (
+      SELECT value, updated_at < now() - interval '1 hour' AS idle,
+             CASE WHEN status = 'completed' THEN 'completed'
+                  WHEN email IS NOT NULL AND shipping_address IS NOT NULL AND shipping_method_id IS NOT NULL THEN 'shipping'
+                  WHEN email IS NOT NULL AND shipping_address IS NOT NULL THEN 'address'
+                  WHEN email IS NOT NULL THEN 'email'
+                  WHEN checkout_started_at IS NOT NULL OR shipping_address IS NOT NULL THEN 'checkout'
+                  ELSE 'cart' END AS stage
+        FROM carts WHERE status = 'completed' OR value IS NOT NULL
+    )
+    SELECT stage, COUNT(*)::int AS carts, COUNT(*) FILTER (WHERE idle)::int AS idle_carts,
+           COALESCE(SUM(value) FILTER (WHERE idle), 0)::int AS idle_value
+      FROM staged GROUP BY stage`) as unknown as Array<{
+    stage: FunnelStage; carts: number; idle_carts: number; idle_value: number;
   }>;
+  const byStage = new Map(rows.map((r) => [r.stage, r]));
+  const reached = {} as Record<FunnelStage, number>;
+  let soFar = 0;
+  for (const stage of [...STAGES].reverse()) {
+    soFar += byStage.get(stage)?.carts ?? 0;
+    reached[stage] = soFar;
+  }
+
+  const [tracking] = (await sql`
+    SELECT MIN(checkout_started_at) AS first, MIN(checkout_started_at) > ${since} AS recent
+      FROM shop.cart`) as unknown as Array<{ first: Date | null; recent: boolean | null }>;
 
   const stuck = (await sql`
-    SELECT i.title, i.product_slug AS slug,
+    SELECT MAX(i.title) AS title, i.product_slug AS slug,
            COUNT(DISTINCT c.id)::int AS carts,
-           COUNT(DISTINCT c.id) FILTER (WHERE c.email IS NOT NULL)::int AS at_checkout
+           COUNT(DISTINCT c.id) FILTER (WHERE c.email IS NOT NULL OR c.checkout_started_at IS NOT NULL)::int AS at_checkout
       FROM shop.cart c
       JOIN shop.cart_item i ON i.cart_id = c.id
-     WHERE c.status <> 'completed'
+     WHERE c.status = 'active'
        AND c.created_at >= ${since}
        AND c.updated_at < now() - interval '1 hour'
-     GROUP BY i.title, i.product_slug
-     ORDER BY carts DESC, at_checkout DESC, i.title
+     GROUP BY i.product_slug
+     ORDER BY carts DESC, at_checkout DESC, title
      LIMIT 8`) as unknown as Array<{ title: string; slug: string | null; carts: number; at_checkout: number }>;
 
   const sources = (await sql`
@@ -251,10 +279,14 @@ export async function getSalesFunnel(days: number): Promise<SalesFunnel> {
 
   return {
     days,
-    withItems: steps?.with_items ?? 0,
-    withEmail: steps?.with_email ?? 0,
-    withAddress: steps?.with_address ?? 0,
-    completed: steps?.completed ?? 0,
+    reached,
+    stopped: STAGES.flatMap((stage) =>
+      stage === "completed"
+        ? []
+        : [{ stage, carts: byStage.get(stage)?.idle_carts ?? 0, valueCents: byStage.get(stage)?.idle_value ?? 0 }]
+    ),
+    checkoutTracked: tracking?.first != null,
+    checkoutTrackedSince: tracking?.first && tracking.recent ? new Date(tracking.first).toISOString() : null,
     stuckProducts: stuck.map((s) => ({ title: s.title, slug: s.slug, carts: s.carts, atCheckout: s.at_checkout })),
     orderSources: sources,
   };
