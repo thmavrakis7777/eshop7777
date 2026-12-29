@@ -2,6 +2,7 @@ import Link from "@/components/ui/Link";
 import type { CategoryNode } from "@/lib/types";
 import { publicImageUrl } from "@/lib/storage/urls";
 import { WithAvif } from "@/components/ui/AvifSource";
+import { HorizontalScroller } from "@/components/ui/HorizontalScroller";
 
 export type ChildCategoryLink = {
   name: string;
@@ -39,12 +40,10 @@ export function toChildLinks(children: CategoryNode[]): ChildCategoryLink[] {
  * The "shop by category" picker that sits between a category's H1 and its
  * product grid, listing that category's *direct* children only.
  *
- * One component, two shapes, no client JavaScript: one swipeable row of small
- * photo tiles on phones, so the products start on the first screen instead of
- * below a tall list (2026-12-24), and an image card from `sm:` up. They are the same
- * markup under different flex/grid rules rather than two components behind a
- * media query, so a category can never appear in one and not the other, and
- * nothing has to be measured on the client to decide which to render.
+ * One sideways-scrolling row of photo tiles at every width, so the products
+ * start on the first screen instead of below a tall block of cards (phones
+ * 2026-12-24, computers 2026-12-29). Phones swipe; mouse users get
+ * HorizontalScroller's arrows, only when the tiles do not all fit.
  *
  * The depth limit lives in the data, not here — this renders whatever level
  * it is handed, which is what makes main → sub → sub-sub work without a
@@ -98,46 +97,51 @@ export function CategoryChildNav({
       </h2>
 
       {/* Phones: full-bleed (cancels container-shell's 1.25rem) so the last
-          tile is cut off by the screen edge and the swipe is obvious.
-          `relative` keeps the row from widening the page on phones. */}
-      <ul className="scrollbar-hide relative -mx-5 mt-3 flex gap-3 overflow-x-auto px-5 py-1 sm:mx-0 sm:mt-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-0 lg:grid-cols-3 xl:grid-cols-4">
-        {items.map((item, i) => {
-          // A 'landing' child is a service the shop performs in person, not
-          // a listing. "0 προϊόντα / δες τα προϊόντα" is not merely
-          // unhelpful there, it is false — it will always be zero, and there
-          // are no products at the other end of the link.
-          const isService = item.pageType === "landing";
-          return (
-          <li key={item.href} className="w-26 shrink-0 sm:w-auto">
-            <Link
-              href={item.href}
-              // `h-full` keeps cards in a row the same height when one name
-              // wraps to more lines.
-              className="group flex h-full flex-col rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:overflow-hidden sm:border sm:border-border sm:hover:border-accent"
-            >
-              <CategoryThumb name={item.name} imagePath={item.imagePath} lazy={i >= 4} />
+          tile is cut off by the screen edge and the swipe is obvious. */}
+      <div className="-mx-5 mt-3 sm:mx-0 sm:mt-4">
+        <HorizontalScroller
+          label={`${title} — λίστα υποκατηγοριών, κύλιση με το πληκτρολόγιο ή αφή`}
+          previousLabel="Προηγούμενες υποκατηγορίες"
+          nextLabel="Επόμενες υποκατηγορίες"
+          className="px-5 pt-1 sm:px-0"
+        >
+          <ul className="flex shrink-0 gap-3 sm:gap-4">
+            {items.map((item, i) => {
+              // A 'landing' child is a service the shop performs in person, not
+              // a listing. "0 προϊόντα / δες τα προϊόντα" is not merely
+              // unhelpful there, it is false — it will always be zero, and there
+              // are no products at the other end of the link.
+              const isService = item.pageType === "landing";
+              return (
+              <li key={item.href} className="w-26 shrink-0 sm:w-40 sm:snap-start lg:w-44">
+                <Link
+                  href={item.href}
+                  // `h-full` keeps cards in a row the same height when one name
+                  // wraps to more lines.
+                  className="group flex h-full flex-col rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <CategoryThumb name={item.name} imagePath={item.imagePath} lazy={i >= 4} />
 
-              <span className="flex min-w-0 flex-1 flex-col pt-2 text-center sm:p-4 sm:text-left">
-                {/* Wraps rather than truncates: a clipped Greek category
-                    name is unreadable, and two lines cost less than a name
-                    the shopper cannot identify. */}
-                <span className="text-xs font-medium leading-4 text-ink break-words sm:text-sm sm:leading-5 group-hover:text-accent">{item.name}</span>
-                <span className={`mt-0.5 text-xs text-ink-muted tabular-nums ${isService ? "" : "hidden sm:block"}`}>
-                  {isService
-                    ? "Υπηρεσία καταστήματος"
-                    : item.productCount === 1
-                      ? "1 προϊόν"
-                      : `${item.productCount} προϊόντα`}
-                </span>
-                <span className="mt-3 hidden text-xs font-medium text-accent sm:block">
-                  {isService ? "Μάθετε περισσότερα" : "Δείτε τα προϊόντα"} <span aria-hidden="true">→</span>
-                </span>
-              </span>
-            </Link>
-          </li>
-          );
-        })}
-      </ul>
+                  <span className="flex min-w-0 flex-1 flex-col pt-2 text-center">
+                    {/* Wraps rather than truncates: a clipped Greek category
+                        name is unreadable, and two lines cost less than a name
+                        the shopper cannot identify. */}
+                    <span className="text-xs font-medium leading-4 text-ink break-words sm:text-sm sm:leading-5 group-hover:text-accent">{item.name}</span>
+                    <span className={`mt-0.5 text-xs text-ink-muted tabular-nums ${isService ? "" : "hidden sm:block"}`}>
+                      {isService
+                        ? "Υπηρεσία καταστήματος"
+                        : item.productCount === 1
+                          ? "1 προϊόν"
+                          : `${item.productCount} προϊόντα`}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+              );
+            })}
+          </ul>
+        </HorizontalScroller>
+      </div>
     </nav>
   );
 }
@@ -161,7 +165,7 @@ function CategoryThumb({ name, imagePath, lazy }: { name: string; imagePath?: st
           src={imageUrl}
           alt=""
           loading={lazy ? "lazy" : undefined}
-          className="aspect-square w-full rounded-md bg-surface object-cover sm:aspect-[4/3] sm:rounded-none"
+          className="aspect-square w-full rounded-md bg-surface object-cover"
         />
       </WithAvif>
     );
@@ -170,7 +174,7 @@ function CategoryThumb({ name, imagePath, lazy }: { name: string; imagePath?: st
   return (
     <span
       aria-hidden="true"
-      className="grid aspect-square w-full place-items-center rounded-md bg-surface font-display text-4xl text-ink/15 sm:aspect-[4/3] sm:rounded-none"
+      className="grid aspect-square w-full place-items-center rounded-md bg-surface font-display text-4xl text-ink/15"
     >
       {name.trim().charAt(0)}
     </span>
