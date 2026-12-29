@@ -3,7 +3,7 @@
 // ratings/bestseller labels elsewhere in this codebase.
 
 const STORAGE_KEY = "stia:recently-viewed";
-const MAX_ITEMS = 8;
+const MAX_ITEMS = 16;
 
 export function recordRecentlyViewed(handle: string): void {
   if (typeof window === "undefined") return;
