@@ -66,6 +66,7 @@ The button's source of truth: `apps/storefront/src/lib/ai/gemini-provider.ts` (s
 - **Slug:** lowercase Latin, digits, hyphens. **Keep the current slug if the product is published** and it is already descriptive; change only if it is wrong.
 - **Name the visible finish:** shiny chrome fittings are «χρωμέ ρακόρ», not the vaguer «μεταλλικά ρακόρ» (owner's correction on 00087). Same idea for any part whose finish the photo clearly shows. But shiny ≠ always chrome: gas-stove/καμινέτο **grates (σχάρες) are «ανοξείδωτη»**, never «χρωμέ» (owner's correction on 00089/00090).
 - **Γλαστροθήκες:** every γλαστροθήκη's SEO title and meta carry the word **«βάση»** too, not only «γλαστροθήκη» (owner, 2026-12-20, refined 2026-12-28). What follows «βάση» depends on what the product holds: round pots → «βάση γλάστρας» (e.g. «Γλαστροθήκη Μασίφ Νο. 30 – Βάση Γλάστρας | MAVRAKIS HOME»); «βάση ζαρντινιέρας» **only** for stands made for a ζαρντινιέρα (00144–00146). Never «βάση ζαρντινιέρας» on a stand for round pots.
+- **Manufacturer warranty:** when the packaging states one, write it (owner, 2026-12-29): one short sentence at the end of the description («Συνοδεύεται από εγγύηση κατασκευαστή 5 ετών.») and `shop.product.warranty_text` («Εγγύηση κατασκευαστή 5 ετών (<εταιρεία>).»).
 - **Alt text:** what the product **is** — type, material, colour, size, visible parts. **Never how the photo shows it**: no pose, arrangement or background («τυλιγμένο σε κύκλο», «πάνω σε πάγκο», «σε μαρμάρινο φόντο»). Owner's rule.
 
 ## 5. Run the button's checks
