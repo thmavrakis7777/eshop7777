@@ -472,7 +472,15 @@ function GalleryLayout({ config, products, headingId, header, cta, eager, embedd
       <div className="container-shell grid grid-cols-1 gap-y-8 lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:gap-y-0">
         {header && <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1">{header}</div>}
 
-        <figure className="lg:col-span-6 lg:col-start-1 lg:row-span-3 lg:row-start-1">
+        {/* «A + B μαζί» on desktop: the photo is square, like the product
+            photos themselves, and never taller than the window less the
+            sticky header and its own caption (15rem), so all of it is seen
+            at once; centred against the taller block of four beside it. */}
+        <figure
+          className={`lg:col-span-6 lg:col-start-1 lg:row-span-3 lg:row-start-1 ${
+            embedded ? "lg:w-full lg:max-w-[max(22rem,calc(100svh-15rem))] lg:self-center lg:justify-self-center" : ""
+          }`}
+        >
           <Link href={productHref(lead)} tabIndex={-1} aria-hidden="true" className="group block">
             <ProductPhoto
               product={lead}
@@ -480,7 +488,7 @@ function GalleryLayout({ config, products, headingId, header, cta, eager, embedd
               sizes="(min-width: 1440px) 676px, (min-width: 1024px) 47vw, 100vw"
               eager={eager}
               zoom
-              className="aspect-[4/5] rounded-sm md:aspect-[4/3] lg:aspect-[4/5]"
+              className={`aspect-[4/5] rounded-sm md:aspect-[4/3] ${embedded ? "lg:aspect-square" : "lg:aspect-[4/5]"}`}
             />
           </Link>
           <figcaption>
