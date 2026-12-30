@@ -285,22 +285,35 @@ export function Header({
             (this row plus the lg:-only sub-nav row beneath it) varies by
             breakpoint, which is exactly what the var needs to capture. */}
         <div className="grid h-[4.5rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 sm:gap-4">
-          <button
-            ref={mobileTriggerRef}
-            type="button"
-            // col-start-1 is load-bearing: this button is lg:hidden, so on
-            // desktop it leaves the grid flow entirely and the action
-            // cluster would slide into the centre column, shoving the brand
-            // aside. Explicit placement pins each child to its own column
-            // whatever else is displayed.
-            className="col-start-1 justify-self-start p-2 -ml-2 lg:hidden transition-colors motion-reduce:transition-none"
-            aria-label="Άνοιγμα μενού"
-            onClick={() => setMobileOpen(true)}
-          >
-            {/* h-6, one step above the other header icons: the owner wants
-                the menu trigger easy to spot on a phone (2026-11-08). */}
-            <MenuIcon className="h-6 w-6" />
-          </button>
+          {/* col-start-1 is load-bearing: this group is lg:hidden, so on
+              desktop it leaves the grid flow entirely and the action
+              cluster would slide into the centre column, shoving the brand
+              aside. Explicit placement pins each child to its own column
+              whatever else is displayed. */}
+          <div className="col-start-1 flex items-center gap-0.5 justify-self-start lg:hidden">
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              className="p-2 -ml-2 lg:hidden transition-colors motion-reduce:transition-none"
+              aria-label="Άνοιγμα μενού"
+              onClick={() => setMobileOpen(true)}
+            >
+              {/* h-6, one step above the other header icons: the owner wants
+                  the menu trigger easy to spot on a phone (2026-11-08). */}
+              <MenuIcon className="h-6 w-6" />
+            </button>
+            {/* On phones the account icon sits here, not with search and
+                cart: a third icon on that side would push the centred brand
+                name aside or shrink it (owner, 2026-12-30). From sm: up the
+                right-hand cluster has its own. */}
+            <Link
+              href="/logariasmos"
+              className={`p-2 transition-colors sm:hidden ${overlay ? "hover:text-white/80" : "hover:text-accent"}`}
+              aria-label="Λογαριασμός"
+            >
+              <UserIcon />
+            </Link>
+          </div>
 
           {/* Column 2. `justify-self-center` keeps it centred within a column
               that is already centred in the header.
