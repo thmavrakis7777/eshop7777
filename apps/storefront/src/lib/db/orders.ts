@@ -45,6 +45,7 @@ type OrderRow = {
   tracking_url: string | null;
   loyalty_reward_code: string | null;
   loyalty_reward_ends_at: Date | null;
+  loyalty_reward_min_cents: number | null;
   items: Array<{
     id: string;
     title: string;
@@ -71,6 +72,7 @@ const ORDER_FIELDS = sql`
   o.status, o.payment_status, o.payment_method,
   o.courier_name, o.tracking_code, o.tracking_url,
   d.code AS loyalty_reward_code, d.ends_at AS loyalty_reward_ends_at,
+  d.min_subtotal_cents AS loyalty_reward_min_cents,
   COALESCE((
     SELECT json_agg(json_build_object(
       'id', i.id, 'title', i.title, 'variant_title', i.variant_title, 'sku', i.sku,
@@ -144,6 +146,7 @@ export function toDomainOrder(o: OrderRow): Order {
           loyaltyReward: {
             code: o.loyalty_reward_code,
             endsAt: o.loyalty_reward_ends_at ? new Date(o.loyalty_reward_ends_at).toISOString() : null,
+            minSubtotalCents: o.loyalty_reward_min_cents ?? 0,
           },
         }
       : {}),
@@ -170,7 +173,7 @@ export async function getOrderById(orderId: string, viewerCustomerId: string | n
   try {
     const rows = await sql<OrderRow[]>`
       SELECT ${ORDER_FIELDS} FROM shop.orders o
-      LEFT JOIN shop.discount d ON d.source_order_id = o.id
+      LEFT JOIN shop.discount d ON d.source_order_id = o.id AND d.is_active
       WHERE o.id = ${orderId} LIMIT 1`;
     const row = rows[0];
     if (!row) return null;
@@ -184,7 +187,7 @@ export async function getOrderById(orderId: string, viewerCustomerId: string | n
 export async function listCustomerOrders(customerId: string): Promise<Order[]> {
   const rows = await sql<OrderRow[]>`
     SELECT ${ORDER_FIELDS} FROM shop.orders o
-    LEFT JOIN shop.discount d ON d.source_order_id = o.id
+    LEFT JOIN shop.discount d ON d.source_order_id = o.id AND d.is_active
      WHERE o.customer_id = ${customerId}
      ORDER BY o.created_at DESC`;
   return rows.map(toDomainOrder);

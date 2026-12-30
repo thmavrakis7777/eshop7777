@@ -8,6 +8,7 @@ import { isOnOrder, isQuantityAvailable, ON_ORDER_PAYMENT_METHOD } from "@/lib/s
 import { maxSteps, minSteps, stepPriceCents } from "@/lib/length";
 import {
   LOYALTY_REWARD_DEFAULT_EXPIRY_DAYS,
+  LOYALTY_REWARD_MIN_SUBTOTAL_CENTS,
   LOYALTY_REWARD_THRESHOLD_CENTS,
   LOYALTY_REWARD_VALUE_CENTS,
 } from "@/lib/loyalty";
@@ -366,7 +367,7 @@ export async function completeOrder(
             ends_at, max_redemptions, is_active, owner_customer_id, source_order_id)
           VALUES (
             ${code}, ${`Ανταμοιβή πιστότητας — παραγγελία #${order.order_number}`}, 'fixed',
-            ${LOYALTY_REWARD_VALUE_CENTS}, 0, ${endsAt}, 1, true, ${rewardCustomerId}, ${order.id})
+            ${LOYALTY_REWARD_VALUE_CENTS}, ${LOYALTY_REWARD_MIN_SUBTOTAL_CENTS}, ${endsAt}, 1, true, ${rewardCustomerId}, ${order.id})
           RETURNING code, ends_at`;
         if (reward) loyaltyReward = { code: reward.code, endsAt: reward.ends_at };
       }

@@ -94,12 +94,12 @@ export async function sendWelcomeEmail(to: string, firstName: string): Promise<v
     to,
     subject: `Καλώς ήρθατε στο ${storeName}`,
     text:
-      `Γεια σας ${firstName},\n\nΟ λογαριασμός σας στο ${storeName} δημιουργήθηκε με επιτυχία.\n\n` +
+      `Γεια σας${firstName ? ` ${firstName}` : ""},\n\nΟ λογαριασμός σας στο ${storeName} δημιουργήθηκε με επιτυχία.\n\n` +
       `Από τον λογαριασμό σας μπορείτε να βλέπετε το ιστορικό των παραγγελιών σας, να αποθηκεύετε διευθύνσεις ` +
       `παράδοσης και να ολοκληρώνετε πιο γρήγορα την επόμενη παραγγελία σας.\n\n${accountUrl}`,
     html: await simpleShell(
       `Καλώς ήρθατε στο ${storeName}`,
-      `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Γεια σας ${escapeHtml(firstName)},</p>
+      `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Γεια σας${firstName ? ` ${escapeHtml(firstName)}` : ""},</p>
        <p style="margin:0 0 16px;font-size:14px;line-height:1.6">Ο λογαριασμός σας δημιουργήθηκε με επιτυχία. Από εδώ και πέρα μπορείτε να βλέπετε το ιστορικό των παραγγελιών σας, να αποθηκεύετε διευθύνσεις παράδοσης και να ολοκληρώνετε πιο γρήγορα την επόμενη παραγγελία σας.</p>
        <p style="margin:0 0 24px"><a href="${escapeHtml(accountUrl)}" style="display:inline-block;background:#1c1b19;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px">Ο λογαριασμός μου</a></p>`,
       storeName

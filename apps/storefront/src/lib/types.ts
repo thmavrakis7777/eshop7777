@@ -407,7 +407,7 @@ export type Order = {
   courierName?: string;
   trackingCode?: string;
   trackingUrl?: string;
-  loyaltyReward?: { code: string; endsAt: string | null };
+  loyaltyReward?: { code: string; endsAt: string | null; minSubtotalCents: number };
 };
 
 export type Customer = {

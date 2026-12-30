@@ -1,4 +1,4 @@
-import type { NextRequest, NextResponse } from "next/server";
+import { after, type NextRequest, type NextResponse } from "next/server";
 import {
   GOOGLE_FLOW_COOKIE,
   exchangeCodeForIdToken,
@@ -17,6 +17,7 @@ import {
 import { checkRateLimit, rateLimitKey } from "@/lib/auth/session";
 import { startCustomerSession } from "@/lib/auth/sign-in";
 import { signInWithGoogle } from "@/lib/db/customer";
+import { sendWelcomeEmail } from "@/lib/email/send";
 
 /**
  * "Συνέχεια με Google", step 2 — Google sends the customer back here
@@ -69,7 +70,18 @@ export async function GET(request: NextRequest) {
       nonce: flow.nonce,
       nowSeconds: Math.floor(Date.now() / 1000),
     });
-    const customerId = await signInWithGoogle(profile);
+    const { customerId, isNewAccount, firstName } = await signInWithGoogle(profile);
+    // The same welcome email registerAction sends. After the response, so
+    // the sign-in neither waits for it nor fails with it.
+    if (isNewAccount) {
+      after(async () => {
+        try {
+          await sendWelcomeEmail(profile.email, firstName);
+        } catch (err) {
+          console.error("[customer] WELCOME_EMAIL_FAILED", { error: String(err) });
+        }
+      });
+    }
     await startCustomerSession(customerId);
   } catch (err) {
     return fail(err instanceof GoogleSignInError ? err.code : "failed", err instanceof Error ? err.message : String(err));

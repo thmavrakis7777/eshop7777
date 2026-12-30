@@ -11,6 +11,7 @@ import { OrderStatusBadge } from "@/components/account/OrderStatusBadge";
 import { PurchaseTracker } from "@/components/checkout/PurchaseTracker";
 import { ON_ORDER_DELIVERY_TEXT } from "@/lib/stock";
 import { formatMetres, perMetreCents } from "@/lib/length";
+import { loyaltyMinimumLabel } from "@/lib/loyalty";
 import { SHOP_TIME_ZONE } from "@/lib/dates";
 
 // The explicit canonical matters even on a noindex page: without it this
@@ -125,6 +126,11 @@ export default async function OrderConfirmationPage({
             <code className="rounded-sm bg-surface-strong px-2 py-0.5 font-mono font-medium text-ink">
               {order.loyaltyReward.code}
             </code>
+            {loyaltyMinimumLabel(order.loyaltyReward.minSubtotalCents) && (
+              <span className="block text-xs text-ink-muted">
+                Ισχύει {loyaltyMinimumLabel(order.loyaltyReward.minSubtotalCents)}
+              </span>
+            )}
             {order.loyaltyReward.endsAt && (
               <span className="block text-xs text-ink-muted">
                 Ισχύει έως {new Intl.DateTimeFormat("el-GR", { dateStyle: "medium", timeZone: SHOP_TIME_ZONE }).format(new Date(order.loyaltyReward.endsAt))}

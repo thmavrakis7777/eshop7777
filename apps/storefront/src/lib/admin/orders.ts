@@ -311,6 +311,16 @@ export async function updateOrderStatus(
       }
     }
 
+    // The loyalty coupon this order earned goes with it, unless it was
+    // already spent. Coupons from before 2026-12-30 have no minimum purchase
+    // and were given without this rule, so they stay valid.
+    if (next === "cancelled") {
+      await tx`
+        UPDATE shop.discount SET is_active = false
+         WHERE source_order_id = ${orderId} AND is_active
+           AND redemption_count = 0 AND min_subtotal_cents > 0`;
+    }
+
     await tx`UPDATE shop.orders SET status = ${next} WHERE id = ${orderId}`;
     await tx`
       INSERT INTO shop.order_event (order_id, type, from_status, to_status, note, admin_user_id)

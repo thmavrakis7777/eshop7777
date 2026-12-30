@@ -168,6 +168,9 @@ export async function customerHasPassword(customerId: string): Promise<boolean> 
 
 export type GoogleSignInProfile = { subject: string; email: string; givenName: string; familyName: string };
 
+/** `isNewAccount`: this sign-in is what gave them an account, so it earns the welcome email. */
+export type GoogleSignInResult = { customerId: string; isNewAccount: boolean; firstName: string };
+
 /**
  * Which customer a verified Google sign-in belongs to, creating or linking
  * the account as needed. The caller (the callback route) has already
@@ -187,7 +190,7 @@ export type GoogleSignInProfile = { subject: string; email: string; givenName: s
  * or 2 and collide on a unique key; the second is simply retried once, and
  * then finds what the first created.
  */
-export async function signInWithGoogle(profile: GoogleSignInProfile): Promise<string> {
+export async function signInWithGoogle(profile: GoogleSignInProfile): Promise<GoogleSignInResult> {
   try {
     return await resolveGoogleCustomer(profile);
   } catch (err) {
@@ -196,7 +199,7 @@ export async function signInWithGoogle(profile: GoogleSignInProfile): Promise<st
   }
 }
 
-async function resolveGoogleCustomer(profile: GoogleSignInProfile): Promise<string> {
+async function resolveGoogleCustomer(profile: GoogleSignInProfile): Promise<GoogleSignInResult> {
   return sql.begin(async (tx) => {
     const [linked] = await tx<{ id: string; is_active: boolean }[]>`
       SELECT c.id, c.is_active
@@ -205,15 +208,23 @@ async function resolveGoogleCustomer(profile: GoogleSignInProfile): Promise<stri
        WHERE i.provider = 'google' AND i.subject = ${profile.subject}`;
     if (linked) {
       if (!linked.is_active) throw new AuthError("Account is deactivated", "invalid_credentials");
-      return linked.id;
+      return { customerId: linked.id, isNewAccount: false, firstName: "" };
     }
 
-    const [existing] = await tx<{ id: string; is_active: boolean }[]>`
-      SELECT id, is_active FROM shop.customer
-       WHERE lower(email) = lower(${profile.email})
-         FOR UPDATE`;
+    const [existing] = await tx<
+      { id: string; is_active: boolean; first_name: string | null; has_account: boolean }[]
+    >`
+      SELECT c.id, c.is_active, c.first_name,
+             (c.password_hash IS NOT NULL
+              OR EXISTS (SELECT 1 FROM shop.customer_identity i WHERE i.customer_id = c.id)) AS has_account
+        FROM shop.customer c
+       WHERE lower(c.email) = lower(${profile.email})
+         FOR UPDATE OF c`;
 
     let customerId: string;
+    // A row with no password and no linked identity is a past guest order's
+    // contact record, not an account: for them this is the sign-up.
+    const isNewAccount = !existing?.has_account;
     if (existing) {
       if (!existing.is_active) throw new AuthError("Account is deactivated", "invalid_credentials");
       // Only fills a name the account doesn't have yet — never overwrites
@@ -235,7 +246,7 @@ async function resolveGoogleCustomer(profile: GoogleSignInProfile): Promise<stri
     await tx`
       INSERT INTO shop.customer_identity (provider, subject, customer_id, email_at_link)
       VALUES ('google', ${profile.subject}, ${customerId}, ${profile.email})`;
-    return customerId;
+    return { customerId, isNewAccount, firstName: existing?.first_name || profile.givenName || "" };
   });
 }
 
@@ -410,6 +421,7 @@ export async function deleteCustomerAddress(customerId: string, addressId: strin
 export type LoyaltyCoupon = {
   code: string;
   valueCents: number;
+  minSubtotalCents: number;
   isActive: boolean;
   isRedeemed: boolean;
   endsAt: string | null;
@@ -417,8 +429,8 @@ export type LoyaltyCoupon = {
 
 export async function listCustomerLoyaltyCoupons(customerId: string): Promise<LoyaltyCoupon[]> {
   const rows = await sql<
-    { code: string; value: number; is_active: boolean; ends_at: Date | null; redemption_count: number }[]
-  >`SELECT code, value, is_active, ends_at, redemption_count
+    { code: string; value: number; min_subtotal_cents: number; is_active: boolean; ends_at: Date | null; redemption_count: number }[]
+  >`SELECT code, value, min_subtotal_cents, is_active, ends_at, redemption_count
       FROM shop.discount
      WHERE owner_customer_id = ${customerId}
      ORDER BY created_at DESC`;
@@ -426,6 +438,7 @@ export async function listCustomerLoyaltyCoupons(customerId: string): Promise<Lo
   return rows.map((r) => ({
     code: r.code,
     valueCents: r.value,
+    minSubtotalCents: r.min_subtotal_cents,
     isActive: r.is_active,
     isRedeemed: r.redemption_count > 0,
     endsAt: r.ends_at ? new Date(r.ends_at).toISOString() : null,

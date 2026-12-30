@@ -57,7 +57,7 @@ export type OrderEmailData = {
   courierName: string | null;
   trackingCode: string | null;
   trackingUrl: string | null;
-  loyaltyReward: { code: string; endsAtFormatted: string | null } | null;
+  loyaltyReward: { code: string; endsAtFormatted: string | null; minSubtotalCents: number } | null;
   // Set only when the customer asked for a Τιμολόγιο; null means Απόδειξη,
   // the default, which the emails don't spell out.
   invoice: { companyName: string; afm: string; doy: string; activity: string } | null;
@@ -104,6 +104,7 @@ export async function getOrderForEmail(orderId: string): Promise<OrderEmailData 
       tracking_url: string | null;
       loyalty_reward_code: string | null;
       loyalty_reward_ends_at: Date | null;
+      loyalty_reward_min_cents: number | null;
       tax_document_type: "receipt" | "invoice";
       invoice_company_name: string | null;
       invoice_afm: string | null;
@@ -136,6 +137,7 @@ export async function getOrderForEmail(orderId: string): Promise<OrderEmailData 
            o.vat_cents, o.vat_rate, o.total_cents, o.payment_method,
            o.shipping_address, o.courier_name, o.tracking_code, o.tracking_url,
            d.code AS loyalty_reward_code, d.ends_at AS loyalty_reward_ends_at,
+           d.min_subtotal_cents AS loyalty_reward_min_cents,
            o.tax_document_type, o.invoice_company_name, o.invoice_afm,
            o.invoice_doy, o.invoice_activity, o.customer_note, o.payment_status,
            COALESCE((
@@ -158,7 +160,7 @@ export async function getOrderForEmail(orderId: string): Promise<OrderEmailData 
              WHERE i.order_id = o.id
            ), '[]'::json) AS items
       FROM shop.orders o
-      LEFT JOIN shop.discount d ON d.source_order_id = o.id
+      LEFT JOIN shop.discount d ON d.source_order_id = o.id AND d.is_active
      WHERE o.id = ${orderId}`;
 
   const r = rows[0];
@@ -209,6 +211,7 @@ export async function getOrderForEmail(orderId: string): Promise<OrderEmailData 
       ? {
           code: r.loyalty_reward_code,
           endsAtFormatted: r.loyalty_reward_ends_at ? dateOnlyFmt.format(new Date(r.loyalty_reward_ends_at)) : null,
+          minSubtotalCents: r.loyalty_reward_min_cents ?? 0,
         }
       : null,
     invoice:

@@ -3,6 +3,7 @@ import { escapeHtml } from "@/lib/email/send-core";
 import { siteUrl } from "@/lib/site-config";
 import type { OrderEmailData } from "@/lib/db/order-email";
 import { ON_ORDER_DELIVERY_TEXT } from "@/lib/stock";
+import { loyaltyMinimumLabel } from "@/lib/loyalty";
 import { formatMetres, perMetreCents } from "@/lib/length";
 
 /**
@@ -98,6 +99,15 @@ function summaryBlock(order: OrderEmailData): string {
   }
 }
 
+/** « (ισχύει για μία αγορά από 60€, έως 28 Φεβ 2027)» — only the terms it has. */
+function loyaltyTerms(reward: NonNullable<OrderEmailData["loyaltyReward"]>): string {
+  const terms = [
+    loyaltyMinimumLabel(reward.minSubtotalCents),
+    reward.endsAtFormatted ? `έως ${reward.endsAtFormatted}` : null,
+  ].filter((t) => t !== null);
+  return terms.length > 0 ? ` (ισχύει ${terms.join(", ")})` : "";
+}
+
 function loyaltyRewardBlock(reward: NonNullable<OrderEmailData["loyaltyReward"]>): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SURFACE};border-radius:10px;margin-top:20px">
     <tr><td style="padding:18px 20px">
@@ -105,7 +115,7 @@ function loyaltyRewardBlock(reward: NonNullable<OrderEmailData["loyaltyReward"]>
       <p style="margin:0;font-size:13px;color:${INK}">
         Κερδίσατε ένα κουπόνι έκπτωσης 5€ για την επόμενη παραγγελία σας:
         <strong style="font-family:monospace">${escapeHtml(reward.code)}</strong>
-        ${reward.endsAtFormatted ? ` (ισχύει έως ${escapeHtml(reward.endsAtFormatted)})` : ""}
+        ${escapeHtml(loyaltyTerms(reward))}
       </p>
     </td></tr>
   </table>`;
@@ -267,7 +277,7 @@ export function orderConfirmationText(order: OrderEmailData, ctx: { storeName: s
     ...invoiceTextLines(order.invoice),
     ...customerNoteTextLines(order.customerNote),
     order.loyaltyReward
-      ? `Κερδίσατε ένα κουπόνι έκπτωσης 5€ για την επόμενη παραγγελία σας: ${order.loyaltyReward.code}${order.loyaltyReward.endsAtFormatted ? ` (ισχύει έως ${order.loyaltyReward.endsAtFormatted})` : ""}`
+      ? `Κερδίσατε ένα κουπόνι έκπτωσης 5€ για την επόμενη παραγγελία σας: ${order.loyaltyReward.code}${loyaltyTerms(order.loyaltyReward)}`
       : null,
     order.loyaltyReward ? `` : null,
     `Δείτε την παραγγελία σας: ${ctx.orderUrl}`,
