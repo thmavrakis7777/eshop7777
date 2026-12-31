@@ -272,7 +272,7 @@ export function Header({
         if (!e.defaultPrevented) setSearchOpen(false);
       }}
     >
-      <div ref={headerRowRef} className="container-shell relative">
+      <div ref={headerRowRef} className="container-shell">
         {/* Three columns with FORCED-equal outer widths, so the brand sits at
             the true centre of the header rather than centred in whatever
             space the icons happen to leave. minmax(0,1fr) is what makes the
@@ -555,10 +555,15 @@ export function Header({
             // it. menuMaxHeight is measured (see above) rather than a fixed
             // calc(), so the panel scrolls internally instead of ever
             // extending past the visible window regardless of header height.
-            className="absolute inset-x-0 top-full z-50 hidden overflow-y-auto overscroll-contain rounded-b-md border border-t-0 border-border bg-bg p-6 shadow-lg lg:block"
+            //
+            // Edge to edge (owner, 2026-12-31): the row above is not positioned,
+            // so `inset-x-0` resolves against the sticky <header>, i.e. the
+            // whole window; container-shell inside keeps the columns aligned
+            // with the logo row.
+            className="absolute inset-x-0 top-full z-50 hidden overflow-y-auto overscroll-contain border-b border-border bg-bg py-6 shadow-lg lg:block"
             style={menuMaxHeight !== null ? { maxHeight: menuMaxHeight } : undefined}
           >
-            <div className="grid grid-cols-3 gap-6">
+            <div className="container-shell grid grid-cols-3 gap-6">
               {/* Two levels deep, and deliberately no further: a column per
                   subcategory with its own types listed underneath is what a
                   desktop shopper can scan at a glance, whereas a third
