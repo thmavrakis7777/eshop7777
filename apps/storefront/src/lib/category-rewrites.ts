@@ -23,7 +23,7 @@
  *
  * Dependency-free on purpose: next.config.ts imports it.
  */
-import { DYNAMIC_LISTING_PATHS } from "./dynamic-listings";
+import { ALL_PRODUCTS_PATH, DYNAMIC_LISTING_PATHS } from "./dynamic-listings";
 
 type Rewrite = {
   source: string;
@@ -59,16 +59,20 @@ export function buildCategoryQueryRewrites(
 /**
  * The same split for /prosfores, /best-sellers and /nea-afiksi. These go in
  * `beforeFiles`: they are fixed routes, which Next answers before it looks at
- * `afterFiles`, so a rule there would never run.
+ * `afterFiles`, so a rule there would never run. /ola-ta-proionta also takes
+ * filters, so it gets every key a category does.
  */
-export function buildDynamicListingRewrites(): Rewrite[] {
-  return DYNAMIC_LISTING_PATHS.flatMap((path) =>
-    ["sort", "page"].map((key) => ({
+export function buildDynamicListingRewrites(categoryQueryKeys: readonly string[]): Rewrite[] {
+  const rules = (path: string, keys: readonly string[]) =>
+    keys.map((key) => ({
       source: path,
       destination: `/filtra${path}`,
       has: [{ type: "query" as const, key }],
-    }))
-  );
+    }));
+  return [
+    ...DYNAMIC_LISTING_PATHS.flatMap((path) => rules(path, ["sort", "page"])),
+    ...rules(ALL_PRODUCTS_PATH, categoryQueryKeys),
+  ];
 }
 
 /**

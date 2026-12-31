@@ -1144,6 +1144,7 @@ function LinkPicker({
           </optgroup>
         )}
         <optgroup label="Σελίδες">
+          <option value="/ola-ta-proionta">Όλα τα προϊόντα</option>
           <option value="/nea-afiksi">Νέες αφίξεις</option>
           <option value="/best-sellers">Best sellers</option>
         </optgroup>

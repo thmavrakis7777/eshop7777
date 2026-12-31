@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath, updateTag } from "next/cache";
 import { getListingPathsForProducts } from "@/lib/data/categories";
 import { SEARCH_STOCK_CACHE_TAG } from "@/lib/db/catalog";
-import { DYNAMIC_LISTING_PATHS } from "@/lib/dynamic-listings";
+import { ALL_PRODUCTS_PATH, DYNAMIC_LISTING_PATHS } from "@/lib/dynamic-listings";
 import {
   CartError,
   isCartId,
@@ -289,7 +289,7 @@ export async function completeCheckoutAction(
   for (const handle of soldProductHandles) revalidatePath(`/proionta/${handle}`);
   try {
     for (const path of await getListingPathsForProducts(soldProductHandles)) revalidatePath(path);
-    for (const path of DYNAMIC_LISTING_PATHS) revalidatePath(path);
+    for (const path of [...DYNAMIC_LISTING_PATHS, ALL_PRODUCTS_PATH]) revalidatePath(path);
     revalidatePath("/");
     updateTag(SEARCH_STOCK_CACHE_TAG);
   } catch (err) {

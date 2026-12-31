@@ -196,9 +196,9 @@ export async function CategoryPLPView({
               <SortControl
                 current={sort}
                 defaultLabel={
-                  source.type === "category" || source.type === "best-sellers" ? "Προεπιλογή" : undefined
+                  ["category", "best-sellers", "all"].includes(source.type) ? "Προεπιλογή" : undefined
                 }
-                hasCachedPage={["category", "sale", "best-sellers", "new-arrivals"].includes(source.type)}
+                hasCachedPage={["category", "sale", "best-sellers", "new-arrivals", "all"].includes(source.type)}
               />
             )}
           </div>

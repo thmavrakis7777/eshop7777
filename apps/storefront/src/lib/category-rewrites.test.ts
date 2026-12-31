@@ -76,13 +76,19 @@ describe("buildCategoryQueryRewrites", () => {
 
 describe("buildDynamicListingRewrites", () => {
   it("sends only a sort or page of the three listings to their uncached copy", () => {
-    const listingRules = buildDynamicListingRewrites();
+    const listingRules = buildDynamicListingRewrites(CATEGORY_QUERY_KEYS).filter((r) => r.source !== "/ola-ta-proionta");
     for (const path of ["/prosfores", "/best-sellers", "/nea-afiksi"]) {
       const own = listingRules.filter((r) => r.source === path);
       expect(own.map((r) => r.has[0].key)).toEqual(["sort", "page"]);
       expect(own.every((r) => r.destination === `/filtra${path}`)).toBe(true);
     }
     expect(listingRules).toHaveLength(6);
+  });
+
+  it("sends every sort, page and filter of /ola-ta-proionta to its uncached copy", () => {
+    const own = buildDynamicListingRewrites(CATEGORY_QUERY_KEYS).filter((r) => r.source === "/ola-ta-proionta");
+    expect(own.map((r) => r.has[0].key)).toEqual([...CATEGORY_QUERY_KEYS]);
+    expect(own.every((r) => r.destination === "/filtra/ola-ta-proionta")).toBe(true);
   });
 });
 

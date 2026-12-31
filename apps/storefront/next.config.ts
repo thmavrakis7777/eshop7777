@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
   // src/lib/category-rewrites.ts and PAGE_CACHING_SPEC.md (B3).
   async rewrites() {
     return {
-      beforeFiles: buildDynamicListingRewrites(),
+      beforeFiles: buildDynamicListingRewrites(CATEGORY_QUERY_KEYS),
       afterFiles: buildCategoryQueryRewrites(CATEGORY_QUERY_KEYS, reservedFirstSegments(appFolderNames)),
       fallback: [],
     };

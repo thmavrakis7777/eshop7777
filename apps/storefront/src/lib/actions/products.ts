@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  getAllProductsPaged,
   getBestSellerProductsPaged,
   getNewArrivalsPaged,
   getSaleProductsPaged,
@@ -39,6 +40,15 @@ export async function loadMoreCategoryProductsAction(
     offset: clampOffset(offset),
     filters,
   });
+}
+
+export async function loadMoreAllProductsAction(
+  sort: ProductSort,
+  offset: number,
+  limit: number,
+  filters?: CategoryFilters
+): Promise<{ products: Product[]; count: number }> {
+  return getAllProductsPaged({ sort, limit: clampLimit(limit), offset: clampOffset(offset), filters });
 }
 
 export async function loadMoreCollectionProductsAction(

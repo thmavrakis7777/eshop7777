@@ -7,6 +7,7 @@ import type { Product } from "@/lib/types";
 import type { CategoryFilters, ProductSort } from "@/lib/data/products";
 import { filtersToSearchEntries } from "@/lib/search-params";
 import {
+  loadMoreAllProductsAction,
   loadMoreBestSellerProductsAction,
   loadMoreCategoryProductsAction,
   loadMoreCollectionProductsAction,
@@ -19,6 +20,7 @@ export type ProductSource =
   | { type: "category"; categoryHandle: string }
   | { type: "collection"; collectionHandle: string }
   | { type: "new-arrivals" }
+  | { type: "all" }
   | { type: "sale" }
   | { type: "best-sellers" }
   | { type: "search"; query: string };
@@ -49,6 +51,7 @@ function fetchNextPage(
   if (source.type === "collection")
     return loadMoreCollectionProductsAction(source.collectionHandle, sort, offset, limit);
   if (source.type === "search") return loadMoreSearchProductsAction(source.query, offset, limit);
+  if (source.type === "all") return loadMoreAllProductsAction(sort, offset, limit, filters);
   if (source.type === "best-sellers") return loadMoreBestSellerProductsAction(sort, offset, limit);
   if (source.type === "sale") return loadMoreSaleProductsAction(sort, offset, limit);
   return loadMoreNewArrivalsAction(sort, offset, limit);

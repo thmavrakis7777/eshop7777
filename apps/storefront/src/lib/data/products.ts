@@ -1,6 +1,7 @@
 import { cache } from "react";
 import {
   getActiveProductSlugs,
+  getAllProductsPaged as dbGetAllProductsPaged,
   getAllCollectionSlugs,
   getAllProductSlugs,
   getCartCrossSell as dbGetCartCrossSell,
@@ -50,6 +51,18 @@ export async function getProductsByCategoryHandle(
 
 export async function getCategoryFilterFacets(categoryHandle: string): Promise<CategoryFacets> {
   return dbGetCategoryFilterFacets(categoryHandle);
+}
+
+/** Every active product, best sellers first — /ola-ta-proionta. */
+export async function getAllProductsPaged(
+  opts: { sort?: ProductSort; limit?: number; offset?: number; filters?: CategoryFilters } = {}
+): Promise<{ products: Product[]; count: number }> {
+  return dbGetAllProductsPaged(opts);
+}
+
+/** The filters worth showing for the whole shop. */
+export async function getAllProductsFacets(): Promise<CategoryFacets> {
+  return dbGetCategoryFilterFacets(null);
 }
 
 /** Matching products per category handle under these filters (absent = 0). */

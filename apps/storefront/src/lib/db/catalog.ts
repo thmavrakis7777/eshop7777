@@ -536,10 +536,12 @@ export async function getProductsByCategorySlug(
 // filter-UI bounds, never stock/checkout authorization, which is always
 // re-checked live in lib/stock.ts and completeOrder.
 export const getCategoryFilterFacets = unstable_cache(
-  async (slug: string): Promise<CategoryFacets> => {
+  // null = the whole shop (/ola-ta-proionta): every main category's subtree.
+  async (slug: string | null): Promise<CategoryFacets> => {
   const rows = (await sql`
     WITH RECURSIVE tree AS (
-      SELECT id FROM shop.category WHERE slug = ${slug} AND is_active
+      SELECT id FROM shop.category
+       WHERE ${slug === null ? sql`parent_id IS NULL` : sql`slug = ${slug}`} AND is_active
       UNION ALL
       -- Same combined-edges technique as getProductsByCategorySlug (see
       -- that function's comment) — facets must reflect the same product
@@ -849,6 +851,43 @@ export async function getBestSellerProductsPaged(
       LEFT JOIN shop.category c ON c.id = p.category_id
      WHERE p.is_active AND p.is_best_seller
      ${sort === "newest" ? SOLD_OUT_LAST_BEST_SELLER_POSITION : orderBy(sort)}
+     LIMIT ${limit} OFFSET ${offset}
+  `) as unknown as Array<ProductRow & { total_count: string }>;
+
+  const newArrivalWindowDays = await getNewArrivalWindowDays();
+  return {
+    products: rows.map((r) => toDomainProduct(r, newArrivalWindowDays)),
+    count: rows.length > 0 ? Number(rows[0].total_count) : 0,
+  };
+}
+
+/**
+ * Every active product, for /ola-ta-proionta. Default order («Προεπιλογή»):
+ * sold-out last, then the ticked best sellers in the owner's order, then
+ * everything else newest first — the order getBestSellersFilledProducts
+ * uses. p.id last, so products created at the same moment (an import) can't
+ * swap places between two infinite-scroll batches.
+ */
+export async function getAllProductsPaged(
+  opts: { sort?: ProductSort; limit?: number; offset?: number; filters?: CategoryFilters } = {}
+): Promise<{ products: Product[]; count: number }> {
+  const { sort = "newest", limit = 24, offset = 0, filters } = opts;
+
+  const rows = (await sql`
+    SELECT ${productFields}, COUNT(*) OVER () AS total_count
+      FROM shop.product p
+      LEFT JOIN shop.category c ON c.id = p.category_id
+     WHERE p.is_active
+     ${whereFilters(filters)}
+     ${sort === "newest"
+       ? sql`ORDER BY NOT EXISTS (
+           SELECT 1 FROM shop.product_variant v
+            WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
+         ), p.is_best_seller DESC,
+            CASE WHEN p.is_best_seller THEN p.best_seller_position END ASC NULLS LAST,
+            CASE WHEN p.is_best_seller THEN p.title END COLLATE "el-GR-x-icu",
+            p.created_at DESC, p.id`
+       : orderBy(sort)}
      LIMIT ${limit} OFFSET ${offset}
   `) as unknown as Array<ProductRow & { total_count: string }>;
 
