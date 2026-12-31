@@ -243,6 +243,8 @@ export type HomepageSectionConfig = {
   viewAllHref?: string | null;
   /** hero/promo/content/showcase: hide the CTA without losing its configured label/href. */
   showButton?: boolean;
+  /** hero only (the page's first): "light" = dark copy straight on bright photos (empty left side on the desktop one, empty top on the phone one). Needs both photos. */
+  look?: "light";
   /** showcase only: layout and product source. */
   showcase?: ShowcaseConfig;
   /** trust: the guarantee tiles, in order. Absent = the built-in defaults. */

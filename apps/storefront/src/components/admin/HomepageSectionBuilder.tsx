@@ -643,6 +643,23 @@ function SectionForm({
               className={field}
             />
           </div>
+          {kind === "hero" && (
+            <label className="flex items-start gap-2 text-sm text-ink md:col-span-2">
+              <input
+                type="checkbox"
+                name="lightLook"
+                defaultChecked={section?.config.look === "light"}
+                className="mt-0.5 h-4 w-4"
+              />
+              <span>
+                Φωτεινό στυλ (σκούρα γράμματα πάνω στη φωτογραφία)
+                <span className="block text-xs text-ink-muted">
+                  Μόνο για το πρώτο banner της σελίδας, και μόνο με τις δύο εικόνες. Η εικόνα desktop θέλει άδειο,
+                  ανοιχτόχρωμο χώρο αριστερά και πάνω· η εικόνα mobile στο πάνω 40%.
+                </span>
+              </span>
+            </label>
+          )}
         </div>
         </div>
       )}

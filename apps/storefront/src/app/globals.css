@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* While the page opens on a Hero in the «light» look (Hero.tsx), the header
+   floating over it turns to dark lettering. */
+@custom-variant light-hero {
+  body:has([data-hero-look="light"]) & {
+    @slot;
+  }
+}
+
 :root {
   /* Surfaces */
   --color-bg: #ffffff;

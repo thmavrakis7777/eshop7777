@@ -255,7 +255,7 @@ export function Header({
     <header
       className={`sticky top-0 z-40 border-b transition-colors duration-300 motion-reduce:transition-none ${
         overlay
-          ? "border-transparent bg-transparent text-white"
+          ? "border-transparent bg-transparent text-white light-hero:text-ink"
           : "border-border bg-bg/95 text-ink backdrop-blur"
       }`}
       onKeyDown={(e) => {
@@ -308,7 +308,7 @@ export function Header({
                 right-hand cluster has its own. */}
             <Link
               href="/logariasmos"
-              className={`p-2 transition-colors sm:hidden ${overlay ? "hover:text-white/80" : "hover:text-accent"}`}
+              className={`p-2 transition-colors sm:hidden ${overlay ? "hover:text-white/80 light-hero:hover:text-accent" : "hover:text-accent"}`}
               aria-label="Λογαριασμός"
             >
               <UserIcon />
@@ -331,7 +331,7 @@ export function Header({
             storeName={storeName}
             logoUrl={logoUrl}
             className={`font-brand text-[clamp(0.84375rem,7.9vw_-_0.73rem,1.5rem)] md:text-3xl tracking-tight whitespace-nowrap col-start-2 justify-self-center transition-colors duration-300 motion-reduce:transition-none ${
-              overlay ? "text-white" : "text-ink"
+              overlay ? "text-white light-hero:text-ink" : "text-ink"
             }`}
           />
 
@@ -348,7 +348,7 @@ export function Header({
             <button
               ref={searchToggleRef}
               type="button"
-              className={`p-2 transition-colors ${overlay ? "hover:text-white/80" : "hover:text-accent"}`}
+              className={`p-2 transition-colors ${overlay ? "hover:text-white/80 light-hero:hover:text-accent" : "hover:text-accent"}`}
               aria-label="Αναζήτηση"
               aria-expanded={searchOpen}
               // Both panels hang off the same `top-full` edge and cover the
@@ -368,7 +368,7 @@ export function Header({
             <Link
               href="/lista-epithymion"
               className={`relative hidden p-2 transition-colors sm:block ${
-                overlay ? "hover:text-white/80" : "hover:text-accent"
+                overlay ? "hover:text-white/80 light-hero:hover:text-accent" : "hover:text-accent"
               }`}
               aria-label={`Λίστα επιθυμιών, ${wishlistCount} προϊόντα`}
             >
@@ -382,7 +382,7 @@ export function Header({
             <Link
               href="/logariasmos"
               className={`hidden sm:block p-2 transition-colors ${
-                overlay ? "hover:text-white/80" : "hover:text-accent"
+                overlay ? "hover:text-white/80 light-hero:hover:text-accent" : "hover:text-accent"
               }`}
               aria-label="Λογαριασμός"
             >
@@ -391,7 +391,7 @@ export function Header({
             <button
               type="button"
               className={`flex items-center gap-1.5 rounded-sm px-2 py-2 transition-colors ${
-                overlay ? "hover:text-white/80" : "hover:text-accent"
+                overlay ? "hover:text-white/80 light-hero:hover:text-accent" : "hover:text-accent"
               }`}
               aria-label={`Καλάθι, ${cartItemCount} προϊόντα${
                 cartItemCount > 0 ? `, σύνολο ${formatPrice(cartTotal)}` : ""
@@ -409,7 +409,7 @@ export function Header({
               {cartItemCount > 0 && (
                 <span
                   className={`hidden text-xs font-medium tabular-nums sm:inline transition-colors duration-300 motion-reduce:transition-none ${
-                    overlay ? "text-white" : "text-ink"
+                    overlay ? "text-white light-hero:text-ink" : "text-ink"
                   }`}
                 >
                   {formatPrice(cartTotal)}
@@ -474,7 +474,7 @@ export function Header({
                 item.textColor || item.backgroundColor
                   ? ""
                   : overlay
-                    ? "text-white hover:text-white/80"
+                    ? "text-white hover:text-white/80 light-hero:text-ink light-hero:hover:text-accent"
                     : "text-ink hover:text-accent"
               }`;
 

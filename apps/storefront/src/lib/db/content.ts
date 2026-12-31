@@ -323,7 +323,7 @@ export const getHomepageSections = unstable_cache(
       return [];
     }
   },
-  ["homepage-sections"],
+  ["homepage-sections-v3"],
   { revalidate: STOREFRONT_DATA_REVALIDATE, tags: [CACHE_TAGS.homepageBlocks] }
 );
 

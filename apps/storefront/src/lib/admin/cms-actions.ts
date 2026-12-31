@@ -171,6 +171,9 @@ function parseConfig(kind: HomepageSectionKind, formData: FormData): HomepageSec
       .filter(Boolean);
   }
 
+  // Stored only when ticked, so every other hero's config is unchanged.
+  if (kind === "hero" && formData.get("lightLook") === "on") config.look = "light";
+
   if (kind === "trust") {
     // Rows arrive as parallel indexed fields (item-0-title, item-0-icon, ...).
     // Anything without a title is dropped rather than saved as a blank tile.
