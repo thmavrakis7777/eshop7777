@@ -396,6 +396,12 @@ function orderBy(sort: ProductSort) {
   }
 }
 
+// Spare parts («Ανταλλακτικά Συσκευών» under Υγραέριο) always come after the
+// products themselves in a default order (owner, 2026-12-31). By slug prefix,
+// so another «Ανταλλακτικά …» category gets the same place. Needs the
+// product's own category joined as `c`; false sorts before true.
+const IS_SPARE_PART = sql`COALESCE(c.slug LIKE 'antallaktik%', false)`;
+
 // Category listings' default order («Προεπιλογή»): sold-out products (no
 // active variant that can be bought — VARIANT_AVAILABLE_PREDICATE, the same
 // rule as the storefront's isAvailable) after everything that can be bought.
@@ -410,7 +416,7 @@ const SOLD_OUT_LAST_MANUAL_THEN_NEWEST = sql`
   ORDER BY NOT EXISTS (
     SELECT 1 FROM shop.product_variant v
      WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
-  ), cpp.position ASC NULLS LAST, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
+  ), cpp.position ASC NULLS LAST, ${IS_SPARE_PART}, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
 
 // The same order with the products ticked «Best sellers» lifted to the top
 // of each group — for a homepage showcase set to «Best sellers πρώτα». The
@@ -419,7 +425,7 @@ const SOLD_OUT_LAST_BEST_SELLERS_MANUAL_THEN_NEWEST = sql`
   ORDER BY NOT EXISTS (
     SELECT 1 FROM shop.product_variant v
      WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
-  ), p.is_best_seller DESC, cpp.position ASC NULLS LAST, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
+  ), p.is_best_seller DESC, cpp.position ASC NULLS LAST, ${IS_SPARE_PART}, pc.path ASC, own_cpp.position ASC NULLS LAST, p.created_at DESC`;
 
 /**
  * Products in a category, including its descendants — browsing "Κουζίνα"
@@ -863,9 +869,8 @@ export async function getBestSellerProductsPaged(
 
 /**
  * Every active product, for /ola-ta-proionta. Default order («Προεπιλογή»):
- * sold-out last, then the ticked best sellers in the owner's order, then
- * everything else newest first — the order getBestSellersFilledProducts
- * uses. p.id last, so products created at the same moment (an import) can't
+ * the ticked best sellers in the owner's order, then everything else newest
+ * first, then sold-out products, and spare parts at the very end. p.id last, so products created at the same moment (an import) can't
  * swap places between two infinite-scroll batches.
  */
 export async function getAllProductsPaged(
@@ -880,7 +885,7 @@ export async function getAllProductsPaged(
      WHERE p.is_active
      ${whereFilters(filters)}
      ${sort === "newest"
-       ? sql`ORDER BY NOT EXISTS (
+       ? sql`ORDER BY ${IS_SPARE_PART}, NOT EXISTS (
            SELECT 1 FROM shop.product_variant v
             WHERE v.product_id = p.id AND v.is_active AND ${VARIANT_AVAILABLE_PREDICATE}
          ), p.is_best_seller DESC,
