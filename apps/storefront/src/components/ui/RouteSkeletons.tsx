@@ -69,7 +69,7 @@ export function ProductPageSkeleton() {
   return (
     <Loading>
       <BreadcrumbBar />
-      <div className="container-shell mt-4 grid grid-cols-1 gap-8 md:mt-8 md:grid-cols-2 md:gap-12">
+      <div className="container-shell mt-4 grid grid-cols-1 gap-8 md:mt-8 md:grid-cols-[minmax(18rem,min(50%_-_1.5rem,100svh_-_17rem))_minmax(0,1fr)] md:gap-x-12">
         <Bar className="aspect-square w-full rounded-md" />
         <div>
           <Bar className="h-9 w-3/4" />

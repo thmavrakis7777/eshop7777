@@ -13,6 +13,7 @@ import {
   SelectedVariantCode,
   SelectedVariantEan,
 } from "@/components/product/ColourSelection";
+import { AskAboutProduct } from "@/components/product/AskAboutProduct";
 import { ProductCharacteristics } from "@/components/product/ProductCharacteristics";
 import { ProductWarranty } from "@/components/product/ProductWarranty";
 import { BoughtTogether, canShowCompanion } from "@/components/product/BoughtTogether";
@@ -297,29 +298,40 @@ export default async function ProductPage({ params }: Props) {
       {/* Colour products: the chosen colour drives the gallery, the dots,
           the stock line and the code below (COLOR_VARIANTS_SPEC.md). */}
       <ColourSelectionProvider handle={product.handle} variants={product.variants}>
-      <div className="container-shell mt-4 grid grid-cols-1 gap-8 md:mt-8 md:grid-cols-2 md:gap-12">
-        <div className="relative md:sticky md:top-24 md:self-start">
-          {gallery.length > 0 ? (
-            // Preloads its first photo — the page's LCP element on every
-            // viewport (Speed audit PERF-007/SPD-03), see ProductGallery.
-            <ProductGallery images={gallery} title={product.title} sizes="(min-width: 768px) 50vw, 100vw" />
-          ) : (
-            // No photo yet: the same placeholder tile as before.
-            <ProductImage
-              imageUrl={null}
-              label={product.title}
-              tone={product.placeholderTone}
-              sizes="(min-width: 768px) 50vw, 100vw"
+      {/* Computers: the photo column is never wider (so, being square, never
+          taller) than what fits under the header in one screen, and the
+          characteristics and description sit in the right column —
+          characteristics beside delivery/returns on wide screens, under
+          them on narrower ones (owner, 2026-12-31).
+          Phones keep the source order: photo, buying, delivery, description,
+          characteristics. ProductPageSkeleton uses the same photo width. */}
+      <div className="container-shell mt-4 grid grid-cols-1 gap-8 md:mt-8 md:grid-cols-[minmax(18rem,min(50%_-_1.5rem,100svh_-_17rem))_minmax(0,1fr)] md:grid-rows-[auto_auto_auto_1fr] md:gap-x-12 md:gap-y-0 xl:grid-cols-[minmax(18rem,min(50%_-_1.5rem,100svh_-_17rem))_minmax(0,1fr)_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr]">
+        {/* The sticky box sits inside a full-height cell, so it stops at the
+            end of the product instead of sliding over what follows. */}
+        <div className="min-w-0 md:col-start-1 md:row-start-1 md:row-end-5 xl:row-end-4">
+          <div className="relative md:sticky md:top-24">
+            {gallery.length > 0 ? (
+              // Preloads its first photo — the page's LCP element on every
+              // viewport (Speed audit PERF-007/SPD-03), see ProductGallery.
+              <ProductGallery images={gallery} title={product.title} sizes="(min-width: 768px) 50vw, 100vw" />
+            ) : (
+              // No photo yet: the same placeholder tile as before.
+              <ProductImage
+                imageUrl={null}
+                label={product.title}
+                tone={product.placeholderTone}
+                sizes="(min-width: 768px) 50vw, 100vw"
+              />
+            )}
+            <WishlistButton
+              handle={product.handle}
+              title={product.title}
+              className="absolute right-3 top-3 rounded-full bg-bg/90 p-2.5 text-ink backdrop-blur-sm transition-transform duration-150 ease-out hover:scale-110 active:scale-95"
             />
-          )}
-          <WishlistButton
-            handle={product.handle}
-            title={product.title}
-            className="absolute right-3 top-3 rounded-full bg-bg/90 p-2.5 text-ink backdrop-blur-sm transition-transform duration-150 ease-out hover:scale-110 active:scale-95"
-          />
+          </div>
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col md:col-start-2 md:row-start-1 xl:col-end-4">
           {extra?.badgeLabel && (
             <span
               className={`mb-2 inline-flex w-fit rounded-sm px-2 py-1 text-[11px] font-medium tracking-wide ${
@@ -377,8 +389,10 @@ export default async function ProductPage({ params }: Props) {
           )}
 
           {companions.length > 0 && <BoughtTogether companions={companions} />}
+        </div>
 
-          <dl className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm">
+        <div className="mt-2 min-w-0 self-start border-t border-border pt-6 md:col-start-2 md:row-start-2 md:mt-6">
+          <dl className="flex flex-col gap-3 text-sm">
             {product.code && (
               <div>
                 <dt className="inline text-ink-muted">Κωδικός προϊόντος:</dt>{" "}
@@ -404,20 +418,29 @@ export default async function ProductPage({ params }: Props) {
               <dt className="inline text-ink-muted">Πληρωμή:</dt> <dd className="inline text-ink">{paymentText}</dd>
             </div>
           </dl>
+          {/* Down here, not under the button, so it never competes with
+              «Προσθήκη στο καλάθι» (owner, 2026-12-31). */}
+          <AskAboutProduct
+            title={product.title}
+            code={product.code}
+            whatsappPhone={stockInquiry.whatsappPhone}
+            contactPhone={stockInquiry.contactPhone}
+          />
         </div>
+
+        {product.shortDescription && (
+          <section className="mt-4 min-w-0 md:col-start-2 md:row-start-4 md:mt-6 md:border-t md:border-border md:pt-6 xl:col-end-4 xl:row-start-3">
+            <h2 className="font-display text-xl text-ink md:text-base">Περιγραφή</h2>
+            <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-muted md:mt-3">
+              {product.shortDescription}
+            </p>
+          </section>
+        )}
+
+        <ProductCharacteristics characteristics={product.characteristics} brand={product.brand} />
       </div>
       </ColourSelectionProvider>
 
-      {product.shortDescription && (
-        <section className="container-shell mt-12 max-w-2xl md:mt-16">
-          <h2 className="font-display text-xl text-ink md:text-2xl">Περιγραφή</h2>
-          <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-muted md:text-base">
-            {product.shortDescription}
-          </p>
-        </section>
-      )}
-
-      <ProductCharacteristics characteristics={product.characteristics} brand={product.brand} />
       <ProductWarranty extra={extra} />
 
       <Suspense fallback={<ProductRailSkeleton title="Σχετικά προϊόντα" />}>

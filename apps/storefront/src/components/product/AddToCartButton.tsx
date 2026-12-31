@@ -197,9 +197,12 @@ export function AddToCartButton({
           </div>
         </fieldset>
       )}
+      {/* Computers: quantity and button share one row. A length product keeps
+          them stacked — it also shows its total and its limits here. */}
+      <div className={`flex flex-col gap-3 ${length ? "" : "lg:flex-row lg:gap-4"}`}>
       {selectedVariant && !isOutOfStock && (
         <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${length ? "" : "lg:min-h-13 lg:flex-nowrap"}`}>
             <span className="text-sm text-ink-muted">{length ? "Μήκος:" : "Ποσότητα:"}</span>
             <QuantityStepper
               quantity={quantity}
@@ -228,7 +231,7 @@ export function AddToCartButton({
           )}
         </div>
       )}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <button
           ref={buttonRef}
           type="button"
@@ -257,6 +260,7 @@ export function AddToCartButton({
         {selectedVariant && isOutOfStock && (
           <NotifyWhenAvailableForm key={selectedVariant.id} variantId={selectedVariant.id} />
         )}
+      </div>
       </div>
       {!isOutOfStock && (
         <StickyBuyBar

@@ -42,14 +42,16 @@ export function ProductCharacteristics({
   if (rows.length === 0) return null;
 
   return (
-    <section className="container-shell mt-12 max-w-2xl md:mt-16">
-      <h2 className="font-display text-xl text-ink md:text-2xl">Χαρακτηριστικά</h2>
+    // Placed by the product page's grid: right column on computers, after the
+    // description on phones.
+    <section className="mt-4 min-w-0 self-start md:col-start-2 md:row-start-3 md:mt-6 md:border-t md:border-border md:pt-6 xl:col-start-3 xl:row-start-2">
+      <h2 className="font-display text-xl text-ink md:text-base">Χαρακτηριστικά</h2>
       {/* Two columns, each value right beside its label (owner, 2026-10-03)
           — the values used to sit at the far right edge, a long eye-jump
           away from what they describe. The label column is as wide as its
           longest label; `contents` keeps each dt/dd pair grouped in the
           markup while the grid lines them up. */}
-      <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-8 gap-y-3 border-t border-border pt-6 text-sm">
+      <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-8 gap-y-3 border-t border-border pt-6 text-sm md:mt-3 md:border-t-0 md:pt-0">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-ink-muted">{label}</dt>

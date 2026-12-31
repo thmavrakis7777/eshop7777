@@ -91,3 +91,17 @@ export function buildStockInquiryWhatsappUrl(
     `${productTitle}${codePart}. Θα ήθελα πληροφορίες για διαθεσιμότητα.`;
   return `https://wa.me/${normalizeWhatsappPhone(whatsappPhone)}?text=${encodeURIComponent(message)}`;
 }
+
+/** «Ρωτήστε μας» on the product page: an open question about this product. */
+export function buildProductQuestionWhatsappUrl(
+  whatsappPhone: string,
+  productTitle: string,
+  productCode?: string | null,
+  colour?: string | null
+): string {
+  const details = [productCode ? `κωδ. ${productCode}` : null, colour ? `χρώμα: ${colour}` : null].filter(Boolean);
+  const message = `Γεια σας, έχω μια ερώτηση για το προϊόν: ${productTitle}${
+    details.length ? ` (${details.join(", ")})` : ""
+  }. `;
+  return `https://wa.me/${normalizeWhatsappPhone(whatsappPhone)}?text=${encodeURIComponent(message)}`;
+}

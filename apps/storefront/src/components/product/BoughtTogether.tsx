@@ -22,11 +22,15 @@ export function BoughtTogether({ companions }: { companions: Product[] }) {
       <h2 id="bought-together-heading" className="text-xs text-ink-muted">
         Συνήθως αγοράζεται μαζί
       </h2>
-      <ul className="mt-2 flex flex-col divide-y divide-border">
+      <ul className={`mt-2 flex flex-col divide-y divide-border ${
+          // Two per row on wide screens, so several companions don't push the
+          // characteristics below the fold.
+          companions.length > 1 ? "xl:grid xl:grid-cols-2 xl:gap-x-6 xl:gap-y-3 xl:divide-y-0" : ""
+        }`}>
         {companions.map((companion) => {
           const href = `/proionta/${companion.handle}`;
           return (
-            <li key={companion.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+            <li key={companion.id} className={`flex items-center gap-3 py-2 first:pt-0 last:pb-0 ${companions.length > 1 ? "xl:py-0" : ""}`}>
               <Link href={href} tabIndex={-1} aria-hidden="true" className="size-14 flex-none">
                 <ProductImage
                   imageUrl={companion.imageUrl}
