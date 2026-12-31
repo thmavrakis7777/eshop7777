@@ -31,7 +31,7 @@ import { getProductExtra } from "@/lib/data/product-extras";
 import { getSiteSettings } from "@/lib/data/site-settings";
 import { getSeoOverride } from "@/lib/data/seo";
 import { resolveStockInquiryContact } from "@/lib/whatsapp";
-import { formatPrice, formatPriceFrom } from "@/lib/format";
+import { discountPercent, formatPrice, formatPriceFrom } from "@/lib/format";
 import { siteUrl } from "@/lib/site-config";
 import { safeJsonLd } from "@/lib/json-ld";
 import { indexableImageUrl } from "@/lib/images/indexable";
@@ -175,6 +175,7 @@ export default async function ProductPage({ params }: Props) {
   const returnsText = extra?.returnsTextOverride || siteSettings?.pdpReturnsText || "Δωρεάν εντός 30 ημερών";
   const paymentText = extra?.paymentTextOverride || siteSettings?.pdpPaymentText || "Αντικαταβολή κατά την παράδοση";
   const stockInquiry = resolveStockInquiryContact(siteSettings);
+  const discount = product.priceRange ? null : discountPercent(product.price, product.compareAtPrice);
 
   // Search engines get every photo at an address they may index
   // (lib/images/indexable.ts), and the one the page opens on comes first.
@@ -353,8 +354,8 @@ export default async function ProductPage({ params }: Props) {
             </div>
           )}
 
-          <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-2xl font-semibold text-ink">
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className={`text-2xl font-semibold ${discount ? "text-danger" : "text-ink"}`}>
               {product.priceRange ? formatPriceFrom(product.priceRange.min) : formatPrice(product.price)}
               {product.length && <span className="text-base font-normal text-ink-muted"> / μέτρο</span>}
             </span>
@@ -362,6 +363,11 @@ export default async function ProductPage({ params }: Props) {
               <span className="text-base text-ink-muted line-through">
                 <span className="sr-only">Αρχική τιμή: </span>
                 {formatPrice(product.compareAtPrice)}
+              </span>
+            )}
+            {discount && (
+              <span className="self-center rounded-sm bg-danger px-2 py-1 text-sm font-semibold leading-none tabular-nums text-white">
+                <span className="sr-only">Έκπτωση </span>-{discount}%
               </span>
             )}
           </div>

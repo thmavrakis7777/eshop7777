@@ -3,7 +3,7 @@
 import Link from "@/components/ui/Link";
 import { useState } from "react";
 import type { Product } from "@/lib/types";
-import { formatPrice, formatPriceFrom } from "@/lib/format";
+import { discountPercent, formatPrice, formatPriceFrom } from "@/lib/format";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { Stars } from "@/components/ui/Stars";
 import { StockStatus } from "@/components/product/StockStatus";
@@ -67,6 +67,10 @@ export function ProductCard({
   const [pickedId, setPickedId] = useState<string | null>(() => recallColourChoice(product.handle));
   const colour = colours ? (colours.find((v) => v.id === pickedId) ?? defaultColourVariant(colours)) : null;
 
+  // Offers: the badge says how much («-15%»). «Προσφορά» stays when there is
+  // no single percentage to state (variants at different prices).
+  const discount = product.priceRange ? null : discountPercent(product.price, product.compareAtPrice);
+
   const isOutOfStock = colour ? !colour.isAvailable : productSoldOut;
   const imageUrl = colour?.imageUrl ?? product.imageUrl;
 
@@ -85,13 +89,15 @@ export function ProductCard({
               {product.badges.map((b) => (
                 <span
                   key={b}
-                  className={`rounded-sm px-1 py-0.5 text-[10px] font-medium leading-4 sm:px-2 sm:py-1 sm:text-[11px] sm:leading-normal sm:tracking-wide ${
-                    b === "sale"
-                      ? "bg-accent text-white"
-                      : "bg-bg/90 text-ink backdrop-blur-sm"
+                  className={`rounded-sm ${
+                    b === "sale" && discount
+                      ? "bg-danger px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white sm:px-2 sm:py-1 sm:text-sm"
+                      : `px-1 py-0.5 text-[10px] font-medium leading-4 sm:px-2 sm:py-1 sm:text-[11px] sm:leading-normal sm:tracking-wide ${
+                          b === "sale" ? "bg-danger text-white" : "bg-bg/90 text-ink backdrop-blur-sm"
+                        }`
                   }`}
                 >
-                  {BADGE_LABEL[b]}
+                  {b === "sale" && discount ? `-${discount}%` : BADGE_LABEL[b]}
                 </span>
               ))}
             </div>
@@ -169,7 +175,7 @@ export function ProductCard({
             product.code && <span className="text-xs text-ink-muted">Κωδικός: {product.code}</span>
           )}
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold text-ink">
+            <span className={`text-sm font-semibold ${discount ? "text-danger" : "text-ink"}`}>
               {/* A colour priced differently from the others shows its own
                   price — the one the button below will charge. */}
               {colour && product.priceRange
