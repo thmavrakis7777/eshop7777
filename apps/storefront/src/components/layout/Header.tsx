@@ -92,11 +92,15 @@ export function Header({
   const cartItemCount = cart?.itemCount ?? 0;
   const cartTotal: Money = cart?.total ?? { amount: 0, currencyCode: "EUR" };
   const { count: wishlistCount } = useWishlist();
-  const overlay = useHeaderOverlay();
+  const atHeroTop = useHeaderOverlay();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const activeMegaMenu = navCategories.find((c) => c.handle === openMenu) ?? null;
+  // An open mega menu (computers only) turns the see-through homepage header
+  // solid, so header and panel read as one white piece instead of a white
+  // panel hanging under the hero photo (owner, 2026-12-31).
+  const overlay = atHeroTop && !activeMegaMenu;
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const headerRowRef = useRef<HTMLDivElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
@@ -256,7 +260,7 @@ export function Header({
       className={`sticky top-0 z-40 border-b transition-colors duration-300 motion-reduce:transition-none ${
         overlay
           ? "border-transparent bg-transparent text-white light-hero:text-ink"
-          : "border-border bg-bg/95 text-ink backdrop-blur"
+          : `border-border text-ink ${activeMegaMenu ? "bg-bg" : "bg-bg/95 backdrop-blur"}`
       }`}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
@@ -594,7 +598,7 @@ export function Header({
                     <div key={child.handle} className="mb-5 break-inside-avoid">
                       <HoverPrefetchLink
                         href={child.canonicalHref}
-                        className="block rounded-sm px-2 py-1 text-sm font-medium text-ink hover:text-accent transition-colors"
+                        className="block border-b border-border px-2 pb-1.5 pt-1 text-[15px] font-bold leading-5 text-ink hover:border-accent hover:text-accent transition-colors"
                         onClick={() => setOpenMenu(null)}
                       >
                         {child.name}
@@ -605,7 +609,7 @@ export function Header({
                             <li key={grandchild.handle}>
                               <HoverPrefetchLink
                                 href={grandchild.canonicalHref}
-                                className="block rounded-sm px-2 py-1 text-xs text-ink-muted hover:text-ink transition-colors"
+                                className="block rounded-sm px-2 py-1 text-[13px] leading-4 text-ink/80 hover:bg-surface hover:text-accent transition-colors"
                                 onClick={() => setOpenMenu(null)}
                               >
                                 {grandchild.name}
