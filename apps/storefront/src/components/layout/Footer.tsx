@@ -26,6 +26,14 @@ const helpLinks = [
   { label: "Επικοινωνία", href: "/epikoinonia" },
 ];
 
+// The in-store key-cutting service page. Nothing else in the crawlable HTML of
+// ordinary pages linked to it (its parent category has no products and is
+// noindex), so it sits under the categories on every page (owner, 2026-12-31).
+const keyCuttingLink = {
+  label: "Αντικλείδια στο Ηράκλειο",
+  href: "/kleidia-asfaleia/antigrafi-kleidion-spitiou-heraklion",
+};
+
 // Journal lives here and ONLY here in the site chrome. The header's job is
 // shopping (categories, offers, new arrivals) and adding an editorial section
 // to it would dilute that; the footer is a real, crawlable internal link on
@@ -206,7 +214,7 @@ export function Footer({
               <FooterColumn
                 className="sm:order-1"
                 title="Κατηγορίες"
-                links={categories.map((c) => ({ label: c.name, href: `/${c.handle}` }))}
+                links={[...categories.map((c) => ({ label: c.name, href: `/${c.handle}` })), keyCuttingLink]}
               />
               <FooterColumn className="sm:order-3" title="Εταιρεία" links={companyLinks} />
             </div>
